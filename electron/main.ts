@@ -17,6 +17,7 @@ import { errorMessage } from './db/errors';
 import { registerIpcHandlers } from './ipc';
 import { IPC_CHANNELS } from './channels';
 import { GlobalMonitoringService } from './monitoring';
+import { canonicalPath, isSameOrWithin, pathKey } from './monitoring/paths';
 import { AgentDetectionService } from './agents';
 import { createConversationAdapters } from './conversation/adapters';
 import { ConversationCaptureService } from './conversation/conversation-capture-service';
@@ -321,6 +322,28 @@ if (!hasSingleInstanceLock) {
       onFileChangesPersisted: (changes) => correlationEngine.queueChanges(changes),
     });
     monitoring = monitoringService;
+
+    const autoMonitorProjectFolders = async (): Promise<number> => {
+      const homeKey = pathKey(app.getPath('home'));
+      let added = 0;
+      for (const project of db.projects.list()) {
+        const rawPath = project.absolutePath;
+        if (!rawPath || !path.isAbsolute(rawPath)) continue;
+        const candidate = canonicalPath(rawPath);
+        if (pathKey(candidate) === homeKey) continue;
+        const roots = monitoringService.listDirectories();
+        const alreadyCovered = roots.some((root) => isSameOrWithin(candidate, root.path));
+        const wouldOverlap = roots.some((root) => isSameOrWithin(root.path, candidate));
+        if (alreadyCovered || wouldOverlap) continue;
+        try {
+          await monitoringService.addDirectory(candidate);
+          added += 1;
+        } catch (error) {
+          console.error(`[monitoring] auto-monitor skipped ${candidate}:`, errorMessage(error));
+        }
+      }
+      return added;
+    };
     const detectionService = new AgentDetectionService(db);
     detection = detectionService;
     const { adapters: conversationAdapters } = createConversationAdapters(
@@ -466,6 +489,15 @@ if (!hasSingleInstanceLock) {
         );
       } catch (error) {
         console.error('[background] initialization failed:', error);
+      }
+
+      try {
+        const added = await autoMonitorProjectFolders();
+        if (added > 0) {
+          console.log(`[monitoring] auto-monitored ${added} project folder(s)`);
+        }
+      } catch (error) {
+        console.error('[monitoring] auto-monitor failed:', error);
       }
 
       codeHealth.start();

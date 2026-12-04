@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
 import { ArrowLeft, ChevronDown, ChevronRight, GitCompare } from 'lucide-react';
 import { Badge } from '@/components/ui/Badge';
@@ -10,7 +10,7 @@ import {
 } from '@/components/codeintel/SymbolChange';
 import { EmptyState, ErrorState, LoadingState } from '@/components/ui/AsyncState';
 import { cx } from '@/lib/cx';
-import { db, unwrap } from '@/lib/api';
+import { agentvault, db, unwrap } from '@/lib/api';
 import { useAsync } from '@/lib/useAsync';
 import { formatClock, formatDuration, promptTitle, relativeTo } from '@/lib/format';
 import {
@@ -51,6 +51,25 @@ const timelineDotTone: Record<PromptTimelineEventDto['type'], string> = {
   prompt_completed: 'bg-success',
 };
 
+function preferredPromptFile(prompt: PromptDto | null): PromptFileDto | null {
+  if (!prompt || prompt.files.length === 0) return null;
+  const created = [...prompt.files]
+    .reverse()
+    .find((file) => file.operation === 'created');
+  if (created) return created;
+  for (let index = prompt.files.length - 1; index >= 0; index -= 1) {
+    if (prompt.files[index].operation !== 'deleted') return prompt.files[index];
+  }
+  return prompt.files[prompt.files.length - 1];
+}
+
+function isPathWithin(candidate: string, parent: string): boolean {
+  const normalize = (value: string) => value.replace(/[\\/]+$/, '').toLowerCase();
+  const child = normalize(candidate);
+  const base = normalize(parent);
+  return child === base || child.startsWith(`${base}\\`) || child.startsWith(`${base}/`);
+}
+
 function PromptTimeline({ events }: { events: PromptTimelineEventDto[] }) {
   return (
     <details className="rounded-xs border border-outline-variant bg-surface-container-lowest">
@@ -87,7 +106,6 @@ function PromptTimeline({ events }: { events: PromptTimelineEventDto[] }) {
 
 function PromptCard({
   prompt,
-  agentName,
   rootPath,
   expanded,
   onToggle,
@@ -97,7 +115,6 @@ function PromptCard({
   onSelectSymbol,
 }: {
   prompt: PromptDto;
-  agentName: string | null;
   rootPath: string | null;
   expanded: boolean;
   onToggle: () => void;
@@ -111,7 +128,7 @@ function PromptCard({
   return (
     <article
       className={cx(
-        'overflow-hidden rounded-md border bg-surface-container',
+        'shrink-0 overflow-hidden rounded-md border bg-surface-container',
         expanded ? 'border-primary/40' : 'border-outline-variant',
       )}
     >
@@ -120,11 +137,11 @@ function PromptCard({
         onClick={onToggle}
         aria-expanded={expanded}
         className={cx(
-          'flex w-full items-center justify-between bg-surface-container-low px-4 py-3 text-left transition-colors duration-state-change hover:bg-surface-container-high',
+          'flex w-full flex-wrap items-center justify-between gap-x-3 gap-y-1.5 bg-surface-container-low px-4 py-3 text-left transition-colors duration-state-change hover:bg-surface-container-high',
           expanded && 'border-b border-outline-variant',
         )}
       >
-        <div className="flex min-w-0 items-center gap-2.5">
+        <div className="flex min-w-0 flex-1 items-center gap-2.5">
           {expanded ? (
             <ChevronDown className="h-4 w-4 shrink-0 text-primary" aria-hidden="true" />
           ) : (
@@ -138,11 +155,14 @@ function PromptCard({
           >
             #{prompt.sequenceNumber}
           </span>
-          <span className="truncate font-title text-title-md text-on-surface">
+          <span
+            className="truncate font-title text-title-md text-on-surface"
+            title={promptTitle(prompt.promptText)}
+          >
             {promptTitle(prompt.promptText)}
           </span>
         </div>
-        <div className="flex shrink-0 items-center gap-2">
+        <div className="flex flex-wrap items-center justify-end gap-x-2 gap-y-1">
           {prompt.toolEventCount > 0 ? (
             <span className="font-mono text-mono-sm tabular-nums text-on-surface-variant">
               {prompt.toolEventCount} tools
@@ -170,7 +190,6 @@ function PromptCard({
           >
             {promptStatusLabel[prompt.status]}
           </Badge>
-          <Badge tone={agentBadgeTone(agentName)}>{agentName ?? 'Unknown agent'}</Badge>
         </div>
       </button>
 
@@ -213,8 +232,8 @@ function PromptCard({
 
             <PromptTimeline events={prompt.timeline} />
 
-            <div className="grid grid-cols-2 gap-3 border-t border-outline-variant pt-2">
-              <div className="flex flex-col gap-1.5">
+            <div className="grid grid-cols-1 gap-3 border-t border-outline-variant pt-2 2xl:grid-cols-2">
+              <div className="flex min-w-0 flex-col gap-1.5">
                 <span className="font-label text-label-sm text-on-surface-variant">
                   Files Changed
                 </span>
@@ -237,6 +256,7 @@ function PromptCard({
                           ? 'text-on-surface-variant line-through'
                           : 'text-on-surface',
                       )}
+                      title={file.filePath}
                     >
                       {relativeTo(file.filePath, rootPath)}
                     </span>
@@ -272,7 +292,7 @@ function PromptCard({
                 ))}
               </div>
 
-              <div className="flex flex-col gap-1.5">
+              <div className="flex min-w-0 flex-col gap-1.5">
                 <span className="font-label text-label-sm text-on-surface-variant">
                   Code Changes
                 </span>
@@ -332,6 +352,10 @@ export function SessionDetails() {
     () => unwrap(db.getSessionDetails(sessionId ?? '')),
     [sessionId],
   );
+  const { data: monitoredDirectories, reload: reloadMonitoredDirectories } = useAsync(
+    () => unwrap(agentvault.monitoring.listDirectories()),
+    [],
+  );
 
   const prompts = data?.prompts ?? [];
   const orderedPrompts = [...prompts].reverse();
@@ -341,43 +365,93 @@ export function SessionDetails() {
   const [expandedPromptId, setExpandedPromptId] = useState<string | null>(null);
   const [selectedFileId, setSelectedFileId] = useState<string | null>(null);
   const [selectedSymbolId, setSelectedSymbolId] = useState<string | null>(null);
+  const [monitorBusy, setMonitorBusy] = useState(false);
+  const [monitorError, setMonitorError] = useState<string | null>(null);
+  const [monitorNotice, setMonitorNotice] = useState<string | null>(null);
 
   useEffect(() => {
+    const nextPrompts = data?.prompts ?? [];
+    const latestPrompt = nextPrompts[nextPrompts.length - 1] ?? null;
+
     setExpandedPromptId((current) => {
-      const nextPrompts = data?.prompts ?? [];
-      const latestFirst = [...nextPrompts].reverse();
       if (current && nextPrompts.some((prompt) => prompt.id === current)) return current;
-      return latestFirst[0]?.id ?? null;
+      return latestPrompt?.id ?? null;
     });
 
     setSelectedFileId((current) => {
-      const files = [...(data?.prompts ?? [])]
-        .reverse()
-        .flatMap((prompt) => prompt.files);
+      const files = nextPrompts.flatMap((prompt) => prompt.files);
       if (files.length === 0) return null;
       if (current && files.some((file) => file.fileChangeId === current)) return current;
-      return (
-        files.find((file) => file.operation !== 'deleted')?.fileChangeId ??
-        files[0].fileChangeId
-      );
+      return preferredPromptFile(latestPrompt)?.fileChangeId ?? null;
     });
 
     setSelectedSymbolId((current) => {
       if (!current) return null;
-      const symbols = (data?.prompts ?? []).flatMap((prompt) =>
+      const symbols = nextPrompts.flatMap((prompt) =>
         prompt.files.flatMap((file) => file.symbolChanges),
       );
       return symbols.some((symbol) => symbol.id === current) ? current : null;
     });
   }, [data]);
 
+  const togglePrompt = (prompt: PromptDto) => {
+    const expanding = expandedPromptId !== prompt.id;
+    setExpandedPromptId(expanding ? prompt.id : null);
+    if (expanding) {
+      setSelectedFileId(preferredPromptFile(prompt)?.fileChangeId ?? null);
+      setSelectedSymbolId(null);
+    }
+  };
+
   const rootPath = session?.projectPath ?? session?.workingDirectory ?? null;
+  const projectMonitored = rootPath
+    ? (monitoredDirectories ?? []).some((directory) =>
+        isPathWithin(rootPath, directory.path),
+      )
+    : false;
+
+  const startMonitoring = async (auto = false) => {
+    if (!rootPath || monitorBusy) return;
+    setMonitorBusy(true);
+    setMonitorError(null);
+    setMonitorNotice(null);
+    try {
+      await unwrap(agentvault.monitoring.addDirectory(rootPath));
+      await reloadMonitoredDirectories();
+      setMonitorNotice(
+        auto
+          ? `Monitoring started automatically for ${rootPath}. New file edits will appear here after they happen.`
+          : `Monitoring started for ${rootPath}. New file edits will appear here after they happen.`,
+      );
+    } catch (failure) {
+      setMonitorError(failure instanceof Error ? failure.message : String(failure));
+    } finally {
+      setMonitorBusy(false);
+    }
+  };
+
+  const autoMonitorAttempt = useRef<string | null>(null);
+  useEffect(() => {
+    if (!rootPath || !monitoredDirectories || projectMonitored || monitorBusy) return;
+    const key = rootPath.toLowerCase();
+    if (autoMonitorAttempt.current === key) return;
+    const coversExistingRoot = monitoredDirectories.some(
+      (directory) =>
+        isPathWithin(directory.path, rootPath) && !isPathWithin(rootPath, directory.path),
+    );
+    if (coversExistingRoot) return;
+    autoMonitorAttempt.current = key;
+    void startMonitoring(true);
+  }, [rootPath, monitoredDirectories, projectMonitored, monitorBusy]);
+
   const selectedFile = allFiles.find((file) => file.fileChangeId === selectedFileId) ?? null;
   const allSymbols = prompts.flatMap((prompt) =>
     prompt.files.flatMap((file) => file.symbolChanges),
   );
   const selectedSymbol =
     allSymbols.find((symbol) => symbol.id === selectedSymbolId) ?? null;
+  const expandedPrompt =
+    prompts.find((prompt) => prompt.id === expandedPromptId) ?? null;
 
   return (
     <>
@@ -398,7 +472,7 @@ export function SessionDetails() {
               <Badge tone={agentBadgeTone(session.agentName)} className="shrink-0">
                 {session.agentName ?? 'Unknown agent'}
               </Badge>
-              <span className="shrink-0 font-mono text-mono-sm text-on-surface-variant">
+              <span className="min-w-0 truncate font-mono text-mono-sm text-on-surface-variant">
                 {session.projectPath ?? session.workingDirectory}
               </span>
             </>
@@ -430,9 +504,9 @@ export function SessionDetails() {
         <main className="grid min-h-0 flex-1 grid-cols-12">
           <section
             aria-label="Prompt timeline"
-            className="col-span-6 flex flex-col gap-4 overflow-y-auto border-r border-outline-variant p-5"
+            className="col-span-6 flex min-w-0 flex-col gap-4 overflow-y-auto border-r border-outline-variant p-5"
           >
-            <div className="flex items-center justify-between">
+            <div className="flex flex-wrap items-center justify-between gap-2">
               <h2 className="font-title text-title-md text-on-surface">
                 Session Timeline ({prompts.length} of {session.promptCount} prompts)
               </h2>
@@ -446,14 +520,9 @@ export function SessionDetails() {
                 <PromptCard
                   key={prompt.id}
                   prompt={prompt}
-                  agentName={session.agentName}
                   rootPath={rootPath}
                   expanded={expandedPromptId === prompt.id}
-                  onToggle={() =>
-                    setExpandedPromptId((current) =>
-                      current === prompt.id ? null : prompt.id,
-                    )
-                  }
+                  onToggle={() => togglePrompt(prompt)}
                   selectedFileId={selectedFileId}
                   onSelectFile={setSelectedFileId}
                   selectedSymbolId={selectedSymbolId}
@@ -470,7 +539,7 @@ export function SessionDetails() {
 
           <section
             aria-label="File change details"
-            className="col-span-6 flex flex-col gap-4 overflow-y-auto bg-surface-container-lowest p-5"
+            className="col-span-6 flex min-w-0 flex-col gap-4 overflow-y-auto bg-surface-container-lowest p-5"
           >
             {selectedSymbol ? (
               <div className="flex flex-col gap-3">
@@ -495,7 +564,43 @@ export function SessionDetails() {
                 onChanged={reload}
               />
             ) : (
-              <EmptyState message="No file changes recorded for this session yet." />
+              <div className="flex flex-col gap-2 rounded-md border border-outline-variant bg-surface-container p-4">
+                <p className="font-body text-body-sm text-on-surface-variant">
+                  {allFiles.length === 0
+                    ? projectMonitored
+                      ? 'No file changes were captured for this session. This folder is monitored — new edits will appear here after AgentVault observes them.'
+                      : 'No file changes were captured for this session. AgentVault can only record edits made after a folder is monitored; enable monitoring for this project folder to capture future changes.'
+                    : expandedPrompt
+                      ? 'No file changes were captured for this prompt. Select a file from another prompt.'
+                      : 'Select a prompt to inspect its file changes.'}
+                </p>
+                {allFiles.length === 0 ? (
+                  <div className="flex flex-wrap items-center gap-3">
+                    {rootPath && !projectMonitored ? (
+                      <Button
+                        size="sm"
+                        variant="primary"
+                        disabled={monitorBusy}
+                        onClick={() => void startMonitoring()}
+                      >
+                        {monitorBusy ? 'Starting monitoring…' : 'Monitor this folder'}
+                      </Button>
+                    ) : null}
+                    <Link
+                      to="/settings"
+                      className="font-label text-label-md text-primary hover:underline"
+                    >
+                      Open monitoring settings
+                    </Link>
+                  </div>
+                ) : null}
+                {monitorNotice ? (
+                  <p className="font-body text-body-sm text-success">{monitorNotice}</p>
+                ) : null}
+                {monitorError ? (
+                  <p className="font-body text-body-sm text-error">{monitorError}</p>
+                ) : null}
+              </div>
             )}
           </section>
         </main>
