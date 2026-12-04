@@ -59,6 +59,8 @@ const db = Object.freeze({
     invoke<DashboardStatsDto>(IPC_CHANNELS.dbGetDashboardStats, {}),
   listProjects: (): Promise<IpcResult<ProjectDto[]>> =>
     invoke<ProjectDto[]>(IPC_CHANNELS.dbListProjects, {}),
+  addProject: (path: string): Promise<IpcResult<ProjectDto>> =>
+    invoke<ProjectDto>(IPC_CHANNELS.dbAddProject, { path }),
   listAgents: (): Promise<IpcResult<AgentDto[]>> =>
     invoke<AgentDto[]>(IPC_CHANNELS.dbListAgents, {}),
   listSessions: (filters?: ListSessionsRequest): Promise<IpcResult<SessionDto[]>> =>

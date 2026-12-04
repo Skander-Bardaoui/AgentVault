@@ -72,6 +72,9 @@ let trayService: SystemTrayService | null = null;
 let lifecycle: ApplicationLifecycleService | null = null;
 let startupService: WindowsStartupService | null = null;
 let cleanedUp = false;
+// Set as soon as a quit begins so late `second-instance` launches can never
+// resurrect a window on a process whose database is already closed.
+let shuttingDown = false;
 
 function createWindow(route = '/'): BrowserWindow {
   const saved = lifecycle?.getWindowOptions() ?? {};
@@ -169,6 +172,7 @@ function navigateMainWindow(route: string): void {
 }
 
 function openMainWindow(route?: string): void {
+  if (shuttingDown) return;
   if (!mainWindow || mainWindow.isDestroyed()) {
     createWindow(route ?? '/');
     return;
@@ -252,6 +256,9 @@ if (!hasSingleInstanceLock) {
   app.quit();
 } else {
   app.on('second-instance', () => {
+    // The ready handler creates the first window; a launch that races app
+    // startup must not try to create one before Electron is ready.
+    if (!app.isReady()) return;
     openMainWindow();
   });
 
@@ -512,15 +519,37 @@ if (!hasSingleInstanceLock) {
   });
 
   app.on('before-quit', () => {
+    shuttingDown = true;
     lifecycle?.markQuitting();
   });
 
   app.on('will-quit', (event) => {
+    shuttingDown = true;
     if (cleanedUp) {
       return;
     }
     event.preventDefault();
     cleanedUp = true;
+    console.log('[shutdown] cleanup started');
+    // Service teardown must never leave an invisible process holding the
+    // database (and the single-instance lock) behind.
+    const forceExit = setTimeout(() => {
+      console.error('[shutdown] cleanup timed out; forcing exit');
+      try {
+        database?.close();
+      } catch {
+        // The process is exiting regardless.
+      }
+      database = null;
+      app.exit(0);
+    }, 5_000);
+    // Stop the renderer before any service or the database is closed; otherwise
+    // its polling surfaces "database connection is not open" errors mid-quit.
+    const closingWindow = mainWindow;
+    mainWindow = null;
+    if (closingWindow && !closingWindow.isDestroyed()) {
+      closingWindow.destroy();
+    }
     const activeMonitoring = monitoring;
     const activeDetection = detection;
     const activeConversation = conversation;
@@ -540,29 +569,43 @@ if (!hasSingleInstanceLock) {
     trayService = null;
     lifecycle = null;
     startupService = null;
-    activeHealth?.dispose();
-    activeTray?.destroy();
-    activeLifecycle?.dispose();
-    activeManager?.dispose();
-    activeCorrelation?.dispose();
-    activeCodeAnalysis?.dispose();
-    void Promise.allSettled([
-      activeMonitoring ? activeMonitoring.dispose() : Promise.resolve(),
-      activeDetection ? activeDetection.dispose() : Promise.resolve(),
-      activeConversation ? activeConversation.dispose() : Promise.resolve(),
-    ])
-      .then((results) => {
-        for (const result of results) {
-          if (result.status === 'rejected') {
-            console.error('[shutdown] service disposal failed:', result.reason);
-          }
-        }
-      })
-      .finally(() => {
+    const finish = (): void => {
+      clearTimeout(forceExit);
+      try {
         database?.close();
-        database = null;
-        app.quit();
-      });
+      } catch (error) {
+        console.error('[shutdown] database close failed:', error);
+      }
+      database = null;
+      console.log('[shutdown] database closed; exiting');
+      app.quit();
+    };
+    try {
+      activeHealth?.dispose();
+      activeTray?.destroy();
+      activeLifecycle?.dispose();
+      activeManager?.dispose();
+      activeCorrelation?.dispose();
+      activeCodeAnalysis?.dispose();
+      console.log('[shutdown] services signalled');
+      void Promise.allSettled([
+        activeMonitoring ? activeMonitoring.dispose() : Promise.resolve(),
+        activeDetection ? activeDetection.dispose() : Promise.resolve(),
+        activeConversation ? activeConversation.dispose() : Promise.resolve(),
+      ])
+        .then((results) => {
+          for (const result of results) {
+            if (result.status === 'rejected') {
+              console.error('[shutdown] service disposal failed:', result.reason);
+            }
+          }
+          console.log('[shutdown] services disposed');
+        })
+        .finally(finish);
+    } catch (error) {
+      console.error('[shutdown] cleanup failed:', error);
+      finish();
+    }
   });
 
   app.on('window-all-closed', () => {

@@ -357,6 +357,13 @@ export function SessionDetails() {
     [],
   );
 
+  // Keep the open session live: capture runs in the background, so prompts and
+  // file changes must appear without leaving and re-entering the page.
+  useEffect(() => {
+    const timer = window.setInterval(reload, 2000);
+    return () => window.clearInterval(timer);
+  }, [reload]);
+
   const prompts = data?.prompts ?? [];
   const orderedPrompts = [...prompts].reverse();
   const session = data?.session ?? null;
@@ -368,13 +375,20 @@ export function SessionDetails() {
   const [monitorBusy, setMonitorBusy] = useState(false);
   const [monitorError, setMonitorError] = useState<string | null>(null);
   const [monitorNotice, setMonitorNotice] = useState<string | null>(null);
+  const lastPromptSignature = useRef<string | null>(null);
 
   useEffect(() => {
     const nextPrompts = data?.prompts ?? [];
     const latestPrompt = nextPrompts[nextPrompts.length - 1] ?? null;
+    const signature = nextPrompts.map((prompt) => prompt.id).join('|');
+    const hasNewPrompts = lastPromptSignature.current !== signature;
+    lastPromptSignature.current = signature;
 
     setExpandedPromptId((current) => {
       if (current && nextPrompts.some((prompt) => prompt.id === current)) return current;
+      // Live refresh must not undo an explicit collapse; only a new prompt
+      // switches the selection back to the latest one.
+      if (!hasNewPrompts && current === null) return null;
       return latestPrompt?.id ?? null;
     });
 

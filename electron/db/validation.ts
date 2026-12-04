@@ -2,6 +2,7 @@ import path from 'node:path';
 import type {
   AddMonitoringExclusionRequest,
   AddMonitoredDirectoryRequest,
+  AddProjectRequest,
   ChangeSource,
   FileAttributionAction,
   FileOperation,
@@ -332,6 +333,11 @@ function readAbsolutePath(value: unknown, field: string): string {
 }
 
 export function parseAddMonitoredDirectoryRequest(input: unknown): AddMonitoredDirectoryRequest {
+  const record = asRecord(input);
+  return { path: readAbsolutePath(record.path, 'path') };
+}
+
+export function parseAddProjectRequest(input: unknown): AddProjectRequest {
   const record = asRecord(input);
   return { path: readAbsolutePath(record.path, 'path') };
 }

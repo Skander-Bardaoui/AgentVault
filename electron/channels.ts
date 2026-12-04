@@ -34,6 +34,7 @@ export const IPC_CHANNELS = {
   dbGetInfo: 'db:get-info',
   dbGetDashboardStats: 'db:get-dashboard-stats',
   dbListProjects: 'db:list-projects',
+  dbAddProject: 'db:add-project',
   dbListAgents: 'db:list-agents',
   dbListSessions: 'db:list-sessions',
   dbGetSessionDetails: 'db:get-session-details',
@@ -810,6 +811,10 @@ export interface SetExclusionsRequest {
 }
 
 export interface AddMonitoredDirectoryRequest {
+  path: string;
+}
+
+export interface AddProjectRequest {
   path: string;
 }
 

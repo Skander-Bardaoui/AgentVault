@@ -14,6 +14,7 @@ import { AppError, NotFoundError, toAppError } from './db/errors';
 import {
   parseAddMonitoredDirectoryRequest,
   parseAddMonitoringExclusionRequest,
+  parseAddProjectRequest,
   parseGetAgentDetailsRequest,
   parseGetCodeChangesRequest,
   parseGetFileChangeDetailsRequest,
@@ -39,6 +40,7 @@ import {
   GlobalMonitoringService,
   isMonitoringSettingKey,
 } from './monitoring';
+import { canonicalPath, displayNameForRoot } from './monitoring/paths';
 import { AgentDetectionService, isAgentDetectionSettingKey } from './agents';
 import type { ConversationCaptureService } from './conversation/conversation-capture-service';
 import { isConversationSettingKey } from './conversation/settings';
@@ -259,6 +261,16 @@ export function registerIpcHandlers(
 
   handle(IPC_CHANNELS.dbGetDashboardStats, () => ({}), () => db.stats.dashboard());
   handle(IPC_CHANNELS.dbListProjects, () => ({}), () => db.projects.list());
+  handle(IPC_CHANNELS.dbAddProject, parseAddProjectRequest, async (input) => {
+    // Registering a project also monitors its folder, otherwise sessions in it
+    // would be tracked but its files would never produce activity.
+    await monitoring.addDirectory(input.path);
+    const absolutePath = canonicalPath(input.path);
+    return db.projects.upsert({
+      name: displayNameForRoot(absolutePath),
+      absolutePath,
+    });
+  });
   handle(IPC_CHANNELS.dbListAgents, () => ({}), () => db.agents.list());
 
   handle(IPC_CHANNELS.dbListSessions, parseListSessionsRequest, (input) =>

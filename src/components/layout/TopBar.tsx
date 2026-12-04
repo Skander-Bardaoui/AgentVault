@@ -1,12 +1,18 @@
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
 import { Bell, Settings } from 'lucide-react';
 import { Badge } from '@/components/ui/Badge';
 import { SearchBar } from '@/components/ui/SearchBar';
 import { IconButton } from '@/components/ui/IconButton';
 import { cx } from '@/lib/cx';
+import { agentvault, unwrap } from '@/lib/api';
+import { useAsync } from '@/lib/useAsync';
 import { useMonitoringStatus } from '@/lib/useMonitoringStatus';
-import { formatNumber } from '@/lib/format';
+import { formatNumber, formatRelativeTime } from '@/lib/format';
+import { operationLabel } from '@/lib/labels';
+
+const NOTIFICATIONS_SEEN_KEY = 'agentvault.notificationsSeenAt';
+const NOTIFICATIONS_POLL_MS = 10_000;
 
 interface TopBarProps {
   title: string;
@@ -16,23 +22,65 @@ export function TopBar({ title }: TopBarProps) {
   const { pathname } = useLocation();
   const navigate = useNavigate();
   const [query, setQuery] = useState('');
-  const { data: monitoring } = useMonitoringStatus(6000);
+  const { data: monitoringStatus } = useMonitoringStatus(6000);
+
+  const [notificationsOpen, setNotificationsOpen] = useState(false);
+  const notificationsRef = useRef<HTMLDivElement>(null);
+  const recent = useAsync(() => unwrap(agentvault.monitoring.getRecentActivity(8)), []);
+  const { reload: reloadRecent } = recent;
+  const latestActivity = recent.data?.[0] ?? null;
+  const [seenAt, setSeenAt] = useState<string | null>(() =>
+    window.localStorage.getItem(NOTIFICATIONS_SEEN_KEY),
+  );
+  const hasUnseen =
+    latestActivity !== null &&
+    (seenAt === null || Date.parse(latestActivity.timestamp) > Date.parse(seenAt));
+
+  useEffect(() => {
+    const timer = window.setInterval(reloadRecent, NOTIFICATIONS_POLL_MS);
+    return () => window.clearInterval(timer);
+  }, [reloadRecent]);
+
+  useEffect(() => {
+    if (!notificationsOpen) return;
+    reloadRecent();
+    const closeOnOutside = (event: MouseEvent) => {
+      if (!notificationsRef.current?.contains(event.target as Node)) {
+        setNotificationsOpen(false);
+      }
+    };
+    const closeOnEscape = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') setNotificationsOpen(false);
+    };
+    document.addEventListener('mousedown', closeOnOutside);
+    document.addEventListener('keydown', closeOnEscape);
+    return () => {
+      document.removeEventListener('mousedown', closeOnOutside);
+      document.removeEventListener('keydown', closeOnEscape);
+    };
+  }, [notificationsOpen, reloadRecent]);
+
+  useEffect(() => {
+    if (!notificationsOpen || !latestActivity) return;
+    setSeenAt(latestActivity.timestamp);
+    window.localStorage.setItem(NOTIFICATIONS_SEEN_KEY, latestActivity.timestamp);
+  }, [notificationsOpen, latestActivity]);
 
   const tone =
-    monitoring?.status === 'active'
+    monitoringStatus?.status === 'active'
       ? 'success'
-      : monitoring?.status === 'error'
+      : monitoringStatus?.status === 'error'
         ? 'error'
-        : monitoring?.status === 'paused'
+        : monitoringStatus?.status === 'paused'
           ? 'warning'
           : 'neutral';
-  const label = !monitoring
+  const label = !monitoringStatus
     ? 'Watcher starting…'
-    : monitoring.status === 'active'
-      ? `Monitoring ${formatNumber(monitoring.roots.length)} folder${
-          monitoring.roots.length === 1 ? '' : 's'
-        } · ${formatNumber(monitoring.processedEvents)} events`
-      : monitoring.status === 'error'
+    : monitoringStatus.status === 'active'
+      ? `Monitoring ${formatNumber(monitoringStatus.roots.length)} folder${
+          monitoringStatus.roots.length === 1 ? '' : 's'
+        } · ${formatNumber(monitoringStatus.processedEvents)} events`
+      : monitoringStatus.status === 'error'
         ? 'Watcher needs attention'
         : 'Monitoring paused';
 
@@ -60,10 +108,82 @@ export function TopBar({ title }: TopBarProps) {
           }}
         />
 
-        <IconButton label="Notifications" className="relative">
-          <Bell className="h-4 w-4" />
-          <span className="absolute right-1.5 top-1.5 h-1.5 w-1.5 rounded-full bg-primary" />
-        </IconButton>
+        <div ref={notificationsRef} className="relative">
+          <IconButton
+            label="Notifications"
+            className="relative"
+            active={notificationsOpen}
+            aria-expanded={notificationsOpen}
+            onClick={() => setNotificationsOpen((open) => !open)}
+          >
+            <Bell className="h-4 w-4" />
+            {hasUnseen ? (
+              <span className="absolute right-1.5 top-1.5 h-1.5 w-1.5 rounded-full bg-primary" />
+            ) : null}
+          </IconButton>
+
+          {notificationsOpen ? (
+            <div
+              role="dialog"
+              aria-label="Recent activity"
+              className="absolute right-0 top-10 z-50 w-80 overflow-hidden rounded-md border border-outline-variant bg-surface-container shadow-lg"
+            >
+              <div className="flex items-center justify-between border-b border-outline-variant bg-surface-container-low px-4 py-2.5">
+                <span className="font-label text-label-lg text-on-surface">Notifications</span>
+                <Link
+                  to="/settings#notifications-enabled"
+                  className="font-label text-label-sm text-primary hover:underline"
+                  onClick={() => setNotificationsOpen(false)}
+                >
+                  Settings
+                </Link>
+              </div>
+
+              {recent.data?.length ? (
+                <ul className="max-h-80 overflow-y-auto py-1">
+                  {recent.data.map((activity) => (
+                    <li key={activity.id}>
+                      <button
+                        type="button"
+                        className="flex w-full flex-col gap-0.5 px-4 py-2 text-left transition-colors duration-state-change hover:bg-surface-container-high"
+                        onClick={() => {
+                          setNotificationsOpen(false);
+                          navigate('/file-activity');
+                        }}
+                      >
+                        <span className="flex items-baseline justify-between gap-3">
+                          <span className="truncate font-body text-body-md text-on-surface">
+                            {activity.fileName}
+                          </span>
+                          <span className="shrink-0 font-mono text-mono-sm tabular-nums text-on-surface-variant">
+                            {formatRelativeTime(activity.timestamp)}
+                          </span>
+                        </span>
+                        <span
+                          className={cx(
+                            'font-body text-body-sm',
+                            activity.operation === 'deleted'
+                              ? 'text-error'
+                              : 'text-on-surface-variant',
+                          )}
+                        >
+                          {operationLabel[activity.operation]}
+                          {activity.projectName ? ` · ${activity.projectName}` : ''}
+                        </span>
+                      </button>
+                    </li>
+                  ))}
+                </ul>
+              ) : (
+                <p className="px-4 py-6 font-body text-body-sm text-on-surface-variant">
+                  {recent.loading && !recent.data
+                    ? 'Loading recent activity…'
+                    : 'No activity captured yet. File changes in monitored folders appear here.'}
+                </p>
+              )}
+            </div>
+          ) : null}
+        </div>
 
         <Link
           to="/settings"

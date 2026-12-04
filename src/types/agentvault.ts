@@ -229,6 +229,7 @@ export interface AgentVaultApi {
     restoreBackup: (name: string) => Promise<IpcResult<DatabaseRestoreResultDto>>;
     getDashboardStats: () => Promise<IpcResult<DashboardStatsDto>>;
     listProjects: () => Promise<IpcResult<ProjectDto[]>>;
+    addProject: (path: string) => Promise<IpcResult<ProjectDto>>;
     listAgents: () => Promise<IpcResult<AgentDto[]>>;
     listSessions: (filters?: ListSessionsRequest) => Promise<IpcResult<SessionDto[]>>;
     getSessionDetails: (sessionId: string) => Promise<IpcResult<SessionDetailsDto>>;

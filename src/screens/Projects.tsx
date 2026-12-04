@@ -1,3 +1,4 @@
+import { useState } from 'react';
 import { Link } from 'react-router-dom';
 import { FolderPlus } from 'lucide-react';
 import { TopBar } from '@/components/layout/TopBar';
@@ -5,7 +6,7 @@ import { Badge } from '@/components/ui/Badge';
 import { Button } from '@/components/ui/Button';
 import { Panel } from '@/components/ui/Panel';
 import { EmptyState, ErrorState, LoadingState } from '@/components/ui/AsyncState';
-import { db, unwrap } from '@/lib/api';
+import { agentvault, db, unwrap } from '@/lib/api';
 import { useAsync } from '@/lib/useAsync';
 import { formatNumber, formatRelativeTime } from '@/lib/format';
 
@@ -14,6 +15,23 @@ const DAY_MS = 24 * 60 * 60 * 1000;
 export function Projects() {
   const { data, error, loading, reload } = useAsync(() => unwrap(db.listProjects()), []);
   const projects = data ?? [];
+  const [adding, setAdding] = useState(false);
+  const [addError, setAddError] = useState<string | null>(null);
+
+  const addFolder = async () => {
+    setAdding(true);
+    setAddError(null);
+    try {
+      const chosen = await unwrap(agentvault.monitoring.chooseDirectory());
+      if (!chosen) return;
+      await unwrap(db.addProject(chosen));
+      reload();
+    } catch (err) {
+      setAddError(err instanceof Error ? err.message : 'Unable to add the folder.');
+    } finally {
+      setAdding(false);
+    }
+  };
 
   return (
     <>
@@ -29,11 +47,20 @@ export function Projects() {
               Registered from local agent session metadata
             </span>
           </div>
-          <Button icon={<FolderPlus className="h-3.5 w-3.5 text-on-surface-variant" />}>
-            Add Folder Manually
+          <Button
+            icon={<FolderPlus className="h-3.5 w-3.5 text-on-surface-variant" />}
+            disabled={adding}
+            onClick={() => void addFolder()}
+          >
+            {adding ? 'Adding…' : 'Add Folder Manually'}
           </Button>
         </div>
 
+        {addError ? (
+          <p role="alert" className="font-body text-body-sm text-error">
+            {addError}
+          </p>
+        ) : null}
         {error ? <ErrorState message={error.message} onRetry={reload} /> : null}
         {loading && !data ? <LoadingState label="Loading projects…" /> : null}
 

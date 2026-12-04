@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
+import { useLocation } from 'react-router-dom';
 import { FolderPlus, Pause, Play, Trash2 } from 'lucide-react';
 import { TopBar } from '@/components/layout/TopBar';
 import { Badge } from '@/components/ui/Badge';
@@ -82,6 +83,7 @@ function healthStateTone(
 }
 
 export function Settings() {
+  const { hash } = useLocation();
   const settingsResult = useAsync(() => unwrap(db.getSettings()), []);
   const infoResult = useAsync(() => unwrap(db.getInfo()), []);
   const backupsResult = useAsync(() => unwrap(db.listBackups()), []);
@@ -121,6 +123,12 @@ export function Settings() {
   const [dataSafetyError, setDataSafetyError] = useState<string | null>(null);
   const [selectedBackup, setSelectedBackup] = useState('');
   const [integrity, setIntegrity] = useState<{ ok: boolean; detail: string } | null>(null);
+
+  useEffect(() => {
+    if (!hash) return;
+    // Chromium can drop smooth scrollIntoView in Electron windows; instant jumps work.
+    document.getElementById(hash.slice(1))?.scrollIntoView({ block: 'center' });
+  }, [hash]);
 
   async function createDatabaseBackup(): Promise<void> {
     setDataSafetyBusy(true);
