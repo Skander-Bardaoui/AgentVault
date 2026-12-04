@@ -90,6 +90,7 @@ export interface AgentConversationAdapter {
   setIncludeHistory?(includeHistory: boolean): void;
   acknowledge(): void;
   setup?(): AdapterSetupResult;
+  autoSetup?(): AdapterSetupResult | null;
   dispose(): Promise<void>;
 }
 

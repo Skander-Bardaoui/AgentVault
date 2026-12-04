@@ -274,6 +274,25 @@ export class OpenCodeConversationAdapter implements AgentConversationAdapter {
     this.pendingState = null;
   }
 
+  autoSetup(): AdapterSetupResult | null {
+    const agent = this.db.agents.getByAgentKey(this.agentKey);
+    if (!agent || agent.detectionStatus !== 'detected') return null;
+    const availability = this.availability();
+    if (!availability.requiresSetup || availability.setupAction !== 'install_opencode_plugin') {
+      return null;
+    }
+    try {
+      if (fs.existsSync(this.pluginPath)) {
+        const source = fs.readFileSync(this.pluginPath, 'utf8');
+        if (!source.includes(OPENCODE_PLUGIN_MARKER)) return null;
+      }
+    } catch {
+      return null;
+    }
+    const result = this.setup();
+    return result.ok ? result : null;
+  }
+
   setup(): AdapterSetupResult {
     try {
       fs.mkdirSync(this.pluginDirectory, { recursive: true });

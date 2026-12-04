@@ -699,4 +699,30 @@ describe('documented transcript adapters', () => {
     assert.equal(db.conversationEvents.countForAgent('opencode'), 6);
     await service.dispose();
   });
+
+  it('installs the OpenCode plugin automatically when OpenCode is detected', async () => {
+    const db = memoryDatabase();
+    registerAgents(db);
+    const home = makeTempDir('agentvault-opencode-auto-');
+    const adapter = new OpenCodeConversationAdapter(db, home);
+    assert.equal(fs.existsSync(adapter.pluginPath), false);
+
+    const agent = db.agents.getByAgentKey('opencode');
+    assert.ok(agent);
+    db.agents.applyDetection(agent.id, {
+      detectionStatus: 'detected',
+      integrationStatus: 'not_integrated',
+      executablePath: path.join(home, 'opencode.exe'),
+      detectionMethod: 'test',
+      detectedAt: new Date().toISOString(),
+    });
+
+    const service = new ConversationCaptureService(db, [adapter]);
+    service.initialize();
+    assert.equal(fs.existsSync(adapter.pluginPath), true);
+    const availability = adapter.availability();
+    assert.equal(availability.available, true);
+    assert.equal(availability.requiresSetup, false);
+    await service.dispose();
+  });
 });

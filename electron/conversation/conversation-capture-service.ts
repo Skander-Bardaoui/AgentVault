@@ -78,6 +78,7 @@ export class ConversationCaptureService {
   initialize(): void {
     this.settings = loadConversationSettings(this.db);
     this.applyIncludeHistory(this.settings.includeHistory);
+    this.autoSetupAdapters();
     this.sessionTracking.markInterruptedSessionsIdle();
     this.refreshIntegrationStatuses();
     if (this.settings.enabled) {
@@ -202,6 +203,7 @@ export class ConversationCaptureService {
     this.lastPollAt = new Date(started).toISOString();
     const errors: string[] = [];
 
+    this.autoSetupAdapters();
     for (const adapter of this.adapters) {
       if (this.disposed || !this.settings.enabled) break;
       if (!adapter.supported) {
@@ -350,6 +352,17 @@ export class ConversationCaptureService {
   private applyIncludeHistory(includeHistory: boolean): void {
     for (const adapter of this.adapters) {
       adapter.setIncludeHistory?.(includeHistory);
+    }
+  }
+
+  private autoSetupAdapters(): void {
+    for (const adapter of this.adapters) {
+      if (!adapter.supported || !adapter.autoSetup) continue;
+      try {
+        adapter.autoSetup();
+      } catch {
+        // A failed automatic setup must never break capture polling.
+      }
     }
   }
 
