@@ -46,6 +46,7 @@ interface SpoolRecord {
   assistantMessageId?: string;
   toolId?: string;
   toolName?: string;
+  filePath?: string;
   status?: string;
   reason?: string;
 }
@@ -74,6 +75,15 @@ function parseJson<T>(raw: string | null | undefined): T | null {
 function validTimestamp(value: unknown): string | null {
   if (typeof value === 'string' && !Number.isNaN(Date.parse(value))) return value;
   return null;
+}
+
+function resolveToolPath(
+  value: string | undefined,
+  workingDirectory: string | undefined,
+): string | undefined {
+  if (!value) return undefined;
+  if (path.isAbsolute(value)) return value;
+  return workingDirectory ? path.resolve(workingDirectory, value) : value;
 }
 
 export class OpenCodeConversationAdapter implements AgentConversationAdapter {
@@ -276,9 +286,7 @@ export class OpenCodeConversationAdapter implements AgentConversationAdapter {
           };
         }
       }
-      const temporary = `${this.pluginPath}.tmp`;
-      fs.writeFileSync(temporary, OPENCODE_PLUGIN_SOURCE, 'utf8');
-      fs.renameSync(temporary, this.pluginPath);
+      this.writePluginSource();
       return {
         ok: true,
         detail: `Installed the local capture plugin at ${this.pluginPath}. Restart OpenCode if it is already running.`,
@@ -295,10 +303,24 @@ export class OpenCodeConversationAdapter implements AgentConversationAdapter {
 
   availability(): AdapterAvailability {
     let pluginStatus: 'missing' | 'installed' | 'conflict' = 'missing';
+    let pluginUpdated = false;
     try {
       if (fs.existsSync(this.pluginPath)) {
         const source = fs.readFileSync(this.pluginPath, 'utf8');
-        pluginStatus = source.includes(OPENCODE_PLUGIN_MARKER) ? 'installed' : 'conflict';
+        if (!source.includes(OPENCODE_PLUGIN_MARKER)) {
+          pluginStatus = 'conflict';
+        } else {
+          pluginStatus = 'installed';
+          if (source !== OPENCODE_PLUGIN_SOURCE) {
+            try {
+              // The marker means AgentVault owns this file; keep upgrades current.
+              this.writePluginSource();
+              pluginUpdated = true;
+            } catch {
+              // Leave the existing managed plugin in place and retry later.
+            }
+          }
+        }
       }
     } catch {
       pluginStatus = 'missing';
@@ -330,10 +352,19 @@ export class OpenCodeConversationAdapter implements AgentConversationAdapter {
       notSupported: false,
       requiresSetup: false,
       setupAction: null,
-      detail: hasSpool
-        ? `Plugin installed. Reading ${this.spoolDirectory}.`
-        : 'Plugin installed. Waiting for OpenCode events; restart OpenCode if it is already running.',
+      detail: pluginUpdated
+        ? `Updated the capture plugin at ${this.pluginPath}. Restart OpenCode if it is already running.`
+        : hasSpool
+          ? `Plugin installed. Reading ${this.spoolDirectory}.`
+          : 'Plugin installed. Waiting for OpenCode events; restart OpenCode if it is already running.',
     };
+  }
+
+  private writePluginSource(): void {
+    fs.mkdirSync(this.pluginDirectory, { recursive: true });
+    const temporary = `${this.pluginPath}.tmp`;
+    fs.writeFileSync(temporary, OPENCODE_PLUGIN_SOURCE, 'utf8');
+    fs.renameSync(temporary, this.pluginPath);
   }
 
   private listSpoolFiles(): string[] {
@@ -496,6 +527,7 @@ export class OpenCodeConversationAdapter implements AgentConversationAdapter {
           sessionExternalId: sessionId,
           promptExternalId: prompts[sessionId] ?? undefined,
           toolName,
+          filePath: resolveToolPath(record.filePath, workingDirectory),
           timestamp,
           workingDirectory,
           captureSource: this.captureSource,
@@ -513,6 +545,7 @@ export class OpenCodeConversationAdapter implements AgentConversationAdapter {
           sessionExternalId: sessionId,
           promptExternalId: prompts[sessionId] ?? undefined,
           toolName: state.toolNames?.[toolId] ?? 'tool',
+          filePath: resolveToolPath(record.filePath, workingDirectory),
           detail: record.status === 'failed' ? 'Tool reported an error.' : null,
           timestamp,
           workingDirectory,

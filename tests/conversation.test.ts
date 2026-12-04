@@ -12,6 +12,7 @@ import { SessionTrackingService } from '../electron/conversation/session-trackin
 import { QoderConversationAdapter } from '../electron/conversation/adapters/qoder-transcript';
 import { ClaudeCodeConversationAdapter } from '../electron/conversation/adapters/claude-code-transcript';
 import { OpenCodeConversationAdapter } from '../electron/conversation/adapters/opencode-plugin-adapter';
+import { OPENCODE_PLUGIN_MARKER } from '../electron/conversation/adapters/opencode-plugin-source';
 import type {
   AdapterAvailability,
   AdapterPollResult,
@@ -622,13 +623,44 @@ describe('documented transcript adapters', () => {
     const setup = adapter.setup();
     assert.equal(setup.ok, true);
 
+    fs.writeFileSync(adapter.pluginPath, `// ${OPENCODE_PLUGIN_MARKER}\nlegacy plugin\n`);
+    const upgraded = adapter.availability();
+    assert.equal(upgraded.available, true);
+    assert.equal(upgraded.requiresSetup, false);
+    assert.ok(fs.readFileSync(adapter.pluginPath, 'utf8').includes('chat.message'));
+
     const spoolDirectory = path.join(home, '.agentvault', 'capture');
     fs.mkdirSync(spoolDirectory, { recursive: true });
     const now = new Date().toISOString();
+    const workingDirectory = path.join(home, 'opencode-project');
     const records = [
-      { kind: 'session_started', sessionID: 'oc-session', timestamp: now, title: 'OpenCode work' },
+      {
+        kind: 'session_started',
+        sessionID: 'oc-session',
+        timestamp: now,
+        title: 'OpenCode work',
+        workingDirectory,
+      },
       { kind: 'prompt', sessionID: 'oc-session', promptId: 'oc-prompt', text: 'Add pagination', timestamp: now },
       { kind: 'prompt_delivered', sessionID: 'oc-session', promptId: 'oc-prompt', timestamp: now },
+      {
+        kind: 'tool_started',
+        sessionID: 'oc-session',
+        toolId: 'oc-tool',
+        workingDirectory,
+        toolName: 'edit',
+        filePath: path.join('src', 'index.ts'),
+        timestamp: now,
+      },
+      {
+        kind: 'tool_completed',
+        sessionID: 'oc-session',
+        toolId: 'oc-tool',
+        workingDirectory,
+        status: 'success',
+        filePath: path.join('src', 'index.ts'),
+        timestamp: now,
+      },
       {
         kind: 'response',
         sessionID: 'oc-session',
@@ -653,10 +685,18 @@ describe('documented transcript adapters', () => {
     assert.equal(prompt.promptText, 'Add pagination');
     assert.equal(prompt.responseText, 'Pagination added.');
     assert.equal(prompt.status, 'completed');
-    assert.equal(db.conversationEvents.countForAgent('opencode'), 4);
+    assert.equal(prompt.toolEventCount, 2);
+    assert.equal(db.conversationEvents.countForAgent('opencode'), 6);
+    const toolEvents = db.conversationEvents.findToolEventsForPath(
+      path.join(workingDirectory, 'src', 'index.ts'),
+      now,
+      now,
+    );
+    assert.ok(toolEvents.length > 0);
+    assert.equal(db.conversationEvents.countForAgent('opencode'), 6);
 
     await service.pollOnce();
-    assert.equal(db.conversationEvents.countForAgent('opencode'), 4);
+    assert.equal(db.conversationEvents.countForAgent('opencode'), 6);
     await service.dispose();
   });
 });

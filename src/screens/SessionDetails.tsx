@@ -403,7 +403,13 @@ export function SessionDetails() {
     }
   };
 
-  const rootPath = session?.projectPath ?? session?.workingDirectory ?? null;
+  // The session directory is more precise than a broad ancestor project and is
+  // what monitoring must target for newly created folders.
+  const sessionDirectory =
+    session?.workingDirectory && session.workingDirectory !== 'Not reported'
+      ? session.workingDirectory
+      : null;
+  const rootPath = sessionDirectory ?? session?.projectPath ?? null;
   const projectMonitored = rootPath
     ? (monitoredDirectories ?? []).some((directory) =>
         isPathWithin(rootPath, directory.path),
@@ -473,7 +479,7 @@ export function SessionDetails() {
                 {session.agentName ?? 'Unknown agent'}
               </Badge>
               <span className="min-w-0 truncate font-mono text-mono-sm text-on-surface-variant">
-                {session.projectPath ?? session.workingDirectory}
+                {rootPath ?? 'Not reported'}
               </span>
             </>
           ) : null}
