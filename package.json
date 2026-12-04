@@ -1,0 +1,125 @@
+{
+  "name": "agentvault",
+  "version": "1.6.0",
+  "description": "Local-first Windows desktop monitor for AI coding agents",
+  "private": true,
+  "main": "dist-electron/main.js",
+  "author": "AgentVault",
+  "license": "UNLICENSED",
+  "scripts": {
+    "dev": "concurrently -k -n renderer,electron -c cyan,magenta \"vite\" \"npm:dev:electron\"",
+    "dev:electron": "npm run build:electron && wait-on tcp:127.0.0.1:5173 && cross-env VITE_DEV_SERVER_URL=http://127.0.0.1:5173 electron .",
+    "build:electron": "tsc -p electron/tsconfig.json && esbuild electron/preload.ts --bundle --platform=node --format=cjs --external:electron --outfile=dist-electron/preload.js",
+    "build:renderer": "vite build",
+    "build": "npm run build:electron && npm run build:renderer",
+    "build:tests": "esbuild tests/db.test.ts tests/monitoring.test.ts tests/agents.test.ts tests/conversation.test.ts tests/correlation.test.ts tests/codeintel.test.ts tests/background.test.ts tests/reliability.test.ts --bundle --platform=node --format=cjs --external:better-sqlite3 --external:chokidar --external:web-tree-sitter --external:tree-sitter-wasms --outdir=dist-tests --out-extension:.js=.cjs",
+    "test": "npm run build:tests && npm run test:db && npm run test:monitoring && npm run test:agents && npm run test:conversation && npm run test:correlation && npm run test:codeintel && npm run test:background && npm run test:reliability",
+    "test:db": "cross-env ELECTRON_RUN_AS_NODE=1 electron dist-tests/db.test.cjs",
+    "test:monitoring": "cross-env ELECTRON_RUN_AS_NODE=1 electron dist-tests/monitoring.test.cjs",
+    "test:agents": "cross-env ELECTRON_RUN_AS_NODE=1 electron dist-tests/agents.test.cjs",
+    "test:conversation": "cross-env ELECTRON_RUN_AS_NODE=1 electron dist-tests/conversation.test.cjs",
+    "test:correlation": "cross-env ELECTRON_RUN_AS_NODE=1 electron dist-tests/correlation.test.cjs",
+    "rebuild:native": "node scripts/rebuild-native.cjs",
+    "start": "npm run build && electron .",
+    "clean": "node scripts/clean.cjs",
+    "dist:win": "npm run build && electron-builder --win --x64",
+    "dist:win:portable": "npm run build && electron-builder --win portable --x64",
+    "dist:win:clean": "npm run clean && npm run rebuild:native && npm run dist:win",
+    "typecheck": "tsc -p tsconfig.json --noEmit && tsc -p electron/tsconfig.json --noEmit",
+    "test:codeintel": "cross-env ELECTRON_RUN_AS_NODE=1 electron dist-tests/codeintel.test.cjs",
+    "test:background": "cross-env ELECTRON_RUN_AS_NODE=1 electron dist-tests/background.test.cjs",
+    "test:reliability": "cross-env ELECTRON_RUN_AS_NODE=1 electron dist-tests/reliability.test.cjs"
+  },
+  "dependencies": {
+    "better-sqlite3": "^12.11.1",
+    "chokidar": "^3.6.0",
+    "lucide-react": "^0.468.0",
+    "react": "^18.3.1",
+    "react-dom": "^18.3.1",
+    "react-router-dom": "^6.28.0",
+    "tree-sitter-wasms": "^0.1.13",
+    "web-tree-sitter": "^0.25.10"
+  },
+  "devDependencies": {
+    "@fontsource/instrument-sans": "^5.1.1",
+    "@fontsource/mulish": "^5.1.1",
+    "@fontsource/spline-sans-mono": "^5.1.1",
+    "@tailwindcss/forms": "^0.5.9",
+    "@types/better-sqlite3": "^9.6.0",
+    "@types/node": "^22.10.2",
+    "@types/react": "^18.3.17",
+    "@types/react-dom": "^18.3.5",
+    "@vitejs/plugin-react": "^4.3.4",
+    "autoprefixer": "^10.4.20",
+    "concurrently": "^9.1.0",
+    "cross-env": "^7.0.3",
+    "electron": "^33.2.1",
+    "electron-builder": "^25.1.8",
+    "esbuild": "^0.28.2",
+    "postcss": "^8.4.49",
+    "tailwindcss": "^3.4.17",
+    "typescript": "^5.7.2",
+    "vite": "^6.0.5",
+    "wait-on": "^8.0.1"
+  },
+  "build": {
+    "appId": "com.agentvault.desktop",
+    "productName": "AgentVault",
+    "copyright": "Copyright © 2026 AgentVault",
+    "directories": {
+      "output": "release"
+    },
+    "files": [
+      "dist/**/*",
+      "dist-electron/**/*",
+      "package.json"
+    ],
+    "extraResources": [
+      {
+        "from": "build/icon.png",
+        "to": "icon.png"
+      }
+    ],
+    "asarUnpack": [
+      "node_modules/better-sqlite3/**",
+      "node_modules/web-tree-sitter/**",
+      "node_modules/tree-sitter-wasms/**",
+      "dist-electron/**"
+    ],
+    "npmRebuild": false,
+    "win": {
+      "icon": "build/icon.png",
+      "executableName": "AgentVault",
+      "target": [
+        {
+          "target": "nsis",
+          "arch": [
+            "x64"
+          ]
+        },
+        {
+          "target": "portable",
+          "arch": [
+            "x64"
+          ]
+        }
+      ]
+    },
+    "nsis": {
+      "artifactName": "AgentVault-Setup-${version}-${arch}.${ext}",
+      "oneClick": false,
+      "perMachine": false,
+      "allowElevation": true,
+      "allowToChangeInstallationDirectory": true,
+      "createDesktopShortcut": true,
+      "createStartMenuShortcut": true,
+      "shortcutName": "AgentVault",
+      "uninstallDisplayName": "AgentVault",
+      "deleteAppDataOnUninstall": false,
+      "include": "build/installer.nsh"
+    },
+    "portable": {
+      "artifactName": "AgentVault-Portable-${version}-${arch}.${ext}"
+    }
+  }
+}

@@ -1,0 +1,451 @@
+<!DOCTYPE html><html lang="en"><head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Sessions Explorer — AgentVault</title>
+  <script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+  <script id="tailwind-config">/** @type {import('tailwindcss').Config} */
+globalThis.tailwind = globalThis.tailwind || {};
+globalThis.tailwind.config = {
+  darkMode: 'class',
+  theme: {
+    extend: {
+      colors: {
+        'primary': '#BDC2FF',
+        'on-primary': '#121F8B',
+        'primary-container': '#5E6AD2',
+        'on-primary-container': '#FDFAFF',
+        'secondary': '#C0C3F2',
+        'on-secondary': '#292D53',
+        'secondary-container': '#2A2D45',
+        'on-secondary-container': '#D3D6FF',
+        'tertiary': '#FFB867',
+        'on-tertiary': '#482900',
+        'tertiary-container': '#3D280A',
+        'on-tertiary-container': '#FFDDBB',
+        'error': '#F87171',
+        'on-error': '#450A0A',
+        'error-container': '#3B181B',
+        'on-error-container': '#FECACA',
+        'success': '#4ADE80',
+        'on-success': '#052E16',
+        'success-container': '#132D21',
+        'on-success-container': '#BBF7D0',
+        'warning': '#FBBF24',
+        'on-warning': '#451A03',
+        'warning-container': '#332510',
+        'on-warning-container': '#FDE68A',
+        'background': '#121319',
+        'on-background': '#E4E1EB',
+        'surface': '#121319',
+        'surface-dim': '#0D0E14',
+        'surface-bright': '#34343B',
+        'surface-container-lowest': '#0D0E14',
+        'surface-container-low': '#171820',
+        'surface-container': '#1C1D26',
+        'surface-container-high': '#252631',
+        'surface-container-highest': '#2F303D',
+        'on-surface': '#E4E1EB',
+        'surface-variant': '#252631',
+        'on-surface-variant': '#9C9BA8',
+        'outline': '#6E6D7A',
+        'outline-variant': '#2A2B36',
+        'inverse-surface': '#E4E1EB',
+        'inverse-on-surface': '#1B1B22',
+        'inverse-primary': '#4450B7',
+        'shadow': '#000000',
+        'scrim': '#000000',
+      },
+      borderRadius: {
+        'xs': '4px',
+        'sm': '6px',
+        'DEFAULT': '8px',
+        'md': '8px',
+        'lg': '10px',
+        'xl': '12px',
+        'full': '9999px',
+      },
+      spacing: {
+        'gutter-xs': '4px',
+        'gutter-sm': '8px',
+        'gutter-md': '12px',
+        'gutter-lg': '16px',
+        'gutter-xl': '24px',
+        'section': '32px',
+        'page-margin': '24px',
+      },
+      fontFamily: {
+        'display': ['"Mulish"', 'sans-serif'],
+        'headline': ['"Mulish"', 'sans-serif'],
+        'title': ['"Instrument Sans"', 'sans-serif'],
+        'body': ['"Instrument Sans"', 'sans-serif'],
+        'label': ['"Instrument Sans"', 'sans-serif'],
+        'mono': ['"Spline Sans Mono"', 'monospace'],
+      },
+      fontSize: {
+        'display-lg': ['36px', { lineHeight: '44px', letterSpacing: '-0.5px', fontWeight: '700' }],
+        'display-lg-mobile': ['28px', { lineHeight: '34px', letterSpacing: '-0.25px', fontWeight: '700' }],
+        'headline-lg': ['22px', { lineHeight: '28px', letterSpacing: '-0.3px', fontWeight: '600' }],
+        'headline-md': ['16px', { lineHeight: '24px', letterSpacing: '-0.1px', fontWeight: '600' }],
+        'title-md': ['14px', { lineHeight: '20px', letterSpacing: '0px', fontWeight: '600' }],
+        'body-md': ['13px', { lineHeight: '20px', letterSpacing: '0px', fontWeight: '400' }],
+        'body-sm': ['12px', { lineHeight: '16px', letterSpacing: '0px', fontWeight: '400' }],
+        'label-lg': ['13px', { lineHeight: '18px', letterSpacing: '0px', fontWeight: '500' }],
+        'label-md': ['12px', { lineHeight: '16px', letterSpacing: '0.1px', fontWeight: '500' }],
+        'label-sm': ['11px', { lineHeight: '14px', letterSpacing: '0.2px', fontWeight: '500' }],
+        'mono-md': ['12px', { lineHeight: '18px', letterSpacing: '0px', fontWeight: '400' }],
+        'mono-sm': ['11px', { lineHeight: '16px', letterSpacing: '0px', fontWeight: '400' }],
+      },
+      transitionDuration: {
+        'state-change': '100ms',
+        'surface-enter': '180ms',
+        'surface-exit': '120ms',
+      },
+      transitionDelay: {
+        'state-change': '0ms',
+        'surface-enter': '0ms',
+        'surface-exit': '0ms',
+      },
+      transitionTimingFunction: {
+        'state-change': 'ease-out',
+        'surface-enter': 'cubic-bezier(0.2, 0, 0, 1)',
+        'surface-exit': 'cubic-bezier(0.3, 0, 1, 1)',
+      },
+    },
+  },
+};
+if (typeof module !== 'undefined') module.exports = globalThis.tailwind.config;
+</script>
+  <link href="https://fonts.googleapis.com/css2?family=Instrument+Sans:wght@400;500;600;700&amp;family=Mulish:wght@600;700&amp;family=Spline+Sans+Mono:wght@400;500&amp;display=swap" rel="stylesheet">
+  <script src="https://unpkg.com/lucide@latest"></script>
+  <script>document.addEventListener('DOMContentLoaded', () => lucide.createIcons());</script>
+</head>
+<body class="bg-surface text-on-surface font-body antialiased">
+  <div class="flex min-h-[1024px] w-full bg-surface" data-stitch-vh="min-h-[1024px]===min-h-screen">
+    <!-- Persistent Left Sidebar (240px) -->
+    <aside class="w-[240px] shrink-0 min-h-[1024px] bg-surface-container-lowest border-r border-outline-variant flex flex-col justify-between" data-stitch-vh="min-h-[1024px]===min-h-screen">
+      <div class="flex flex-col">
+        <div class="h-14 px-4 flex items-center gap-2.5 border-b border-outline-variant">
+          <div class="w-7 h-7 rounded-sm bg-primary-container flex items-center justify-center shrink-0">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#FDFAFF" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <path d="M12 2L3 7v10l9 5 9-5V7l-9-5z"></path>
+              <path d="M12 22V12"></path>
+              <path d="M21 7l-9 5-9-5"></path>
+            </svg>
+          </div>
+          <div class="flex flex-col">
+            <span data-design-text-token="title-md" class="font-title text-title-md text-on-surface leading-none">AgentVault</span>
+            <span data-design-text-token="mono-sm" class="font-mono text-mono-sm text-on-surface-variant mt-0.5">Local Watcher</span>
+          </div>
+        </div>
+
+        <nav aria-label="Main navigation" class="p-3 flex flex-col gap-1">
+          <a href="../dashboard/Dashboard.html" class="flex items-center gap-2.5 px-3 py-2 rounded-sm text-on-surface-variant hover:bg-surface-container-low hover:text-on-surface transition-colors duration-state-change">
+            <i data-lucide="layout-dashboard" class="w-4 h-4 shrink-0"></i>
+            <span data-design-text-token="label-lg" class="font-label text-label-lg">Dashboard</span>
+          </a>
+          <a href="../sessions-explorer/SessionsExplorer.html" class="flex items-center gap-2.5 px-3 py-2 rounded-sm bg-surface-container-high text-on-surface border border-outline-variant transition-colors duration-state-change">
+            <i data-lucide="history" class="w-4 h-4 text-primary shrink-0"></i>
+            <span data-design-text-token="label-lg" class="font-label text-label-lg">Sessions</span>
+          </a>
+          <a href="../projects/Projects.html" class="flex items-center gap-2.5 px-3 py-2 rounded-sm text-on-surface-variant hover:bg-surface-container-low hover:text-on-surface transition-colors duration-state-change">
+            <i data-lucide="folder-git-2" class="w-4 h-4 shrink-0"></i>
+            <span data-design-text-token="label-lg" class="font-label text-label-lg">Projects</span>
+          </a>
+          <a href="../ai-agents/AIAgents.html" class="flex items-center gap-2.5 px-3 py-2 rounded-sm text-on-surface-variant hover:bg-surface-container-low hover:text-on-surface transition-colors duration-state-change">
+            <i data-lucide="cpu" class="w-4 h-4 shrink-0"></i>
+            <span data-design-text-token="label-lg" class="font-label text-label-lg">AI Agents</span>
+          </a>
+          <a href="../file-activity/FileActivity.html" class="flex items-center gap-2.5 px-3 py-2 rounded-sm text-on-surface-variant hover:bg-surface-container-low hover:text-on-surface transition-colors duration-state-change">
+            <i data-lucide="file-diff" class="w-4 h-4 shrink-0"></i>
+            <span data-design-text-token="label-lg" class="font-label text-label-lg">File Activity</span>
+          </a>
+          <a href="../settings/Settings.html" class="flex items-center gap-2.5 px-3 py-2 rounded-sm text-on-surface-variant hover:bg-surface-container-low hover:text-on-surface transition-colors duration-state-change">
+            <i data-lucide="settings" class="w-4 h-4 shrink-0"></i>
+            <span data-design-text-token="label-lg" class="font-label text-label-lg">Settings</span>
+          </a>
+        </nav>
+      </div>
+
+      <div class="p-3 border-t border-outline-variant flex flex-col gap-2">
+        <div class="px-2.5 py-2 rounded-sm bg-surface-container-low border border-outline-variant flex items-center justify-between">
+          <div class="flex items-center gap-2">
+            <span class="w-2 h-2 rounded-full bg-success shrink-0"></span>
+            <span data-design-text-token="label-md" class="font-label text-label-md text-on-surface">Global Watcher</span>
+          </div>
+          <span data-design-text-token="mono-sm" class="font-mono text-mono-sm text-success">Active</span>
+        </div>
+        <div class="px-2.5 flex items-center justify-between text-on-surface-variant">
+          <span data-design-text-token="mono-sm" class="font-mono text-mono-sm">v1.4.2-win64</span>
+          <span data-design-text-token="mono-sm" class="font-mono text-mono-sm tabular-nums">SQLite WAL</span>
+        </div>
+      </div>
+    </aside>
+
+    <!-- Main Workspace -->
+    <div class="flex-1 flex flex-col min-w-0">
+      <!-- Top Header -->
+      <header class="h-14 px-6 border-b border-outline-variant bg-surface flex items-center justify-between shrink-0">
+        <div class="flex items-center gap-3">
+          <h1 data-design-text-token="headline-md" class="font-headline text-headline-md text-on-surface">Sessions Explorer</h1>
+          <span class="inline-flex items-center gap-1.5 px-2 py-0.5 rounded-xs bg-success-container text-on-success-container border border-success/20">
+            <span class="w-1.5 h-1.5 rounded-full bg-success"></span>
+            <span data-design-text-token="label-sm" class="font-label text-label-sm">Monitoring 5 drives · 3 active agents</span>
+          </span>
+        </div>
+
+        <div class="flex items-center gap-2.5">
+          <form data-component-id="searchbar-standard" data-component-type="searchbar" data-component-variant="standard" role="search" class="relative flex items-center w-72 bg-surface-container-lowest border border-outline-variant rounded-sm px-2.5 py-1.5 focus-within:border-primary transition-colors duration-state-change">
+            <i data-lucide="search" class="w-3.5 h-3.5 text-on-surface-variant shrink-0 mr-2" aria-hidden="true"></i>
+            <input id="global-search" type="search" aria-label="Search sessions, files, or prompts" placeholder="Search sessions, files, prompts..." class="w-full bg-transparent border-none p-0 text-body-sm text-on-surface placeholder:text-on-surface-variant focus:ring-0">
+            <span data-design-text-token="mono-sm" class="font-mono text-mono-sm text-on-surface-variant ml-2 px-1 py-0.5 rounded-xs bg-surface-container border border-outline-variant shrink-0">Ctrl+K</span>
+          </form>
+
+          <button data-component-id="button-icon" data-component-type="button" data-component-variant="icon" type="button" aria-label="Notifications" class="relative inline-flex items-center justify-center w-8 h-8 rounded-sm bg-surface-container text-on-surface-variant border border-outline-variant hover:bg-surface-container-high hover:text-on-surface transition-colors duration-state-change">
+            <i data-lucide="bell" class="w-4 h-4"></i>
+            <span class="absolute top-1.5 right-1.5 w-1.5 h-1.5 rounded-full bg-primary"></span>
+          </button>
+
+          <a href="../settings/Settings.html" aria-label="Settings" class="inline-flex items-center justify-center w-8 h-8 rounded-sm bg-surface-container text-on-surface-variant border border-outline-variant hover:bg-surface-container-high hover:text-on-surface transition-colors duration-state-change">
+            <i data-lucide="settings" class="w-4 h-4"></i>
+          </a>
+        </div>
+      </header>
+
+      <!-- Split-Panel Explorer -->
+      <main class="flex-1 grid grid-cols-12 min-w-0">
+        <!-- Left Filter Panel (3 cols) -->
+        <section aria-label="Session filters" class="col-span-3 border-r border-outline-variant bg-surface-container-low p-4 flex flex-col gap-5">
+          <div class="flex flex-col gap-2">
+            <label for="session-filter-search" data-design-text-token="label-md" class="font-label text-label-md text-on-surface">Search sessions</label>
+            <div class="relative flex items-center bg-surface-container-lowest border border-outline-variant rounded-sm px-2.5 py-1.5 focus-within:border-primary">
+              <i data-lucide="search" class="w-3.5 h-3.5 text-on-surface-variant mr-2 shrink-0"></i>
+              <input id="session-filter-search" type="text" placeholder="Filter by title or prompt..." class="w-full bg-transparent border-none p-0 text-body-sm text-on-surface placeholder:text-on-surface-variant focus:ring-0">
+            </div>
+          </div>
+
+          <div class="flex flex-col gap-2">
+            <span data-design-text-token="label-md" class="font-label text-label-md text-on-surface">Filter by AI Agent</span>
+            <div class="flex flex-col gap-1.5">
+              <label class="flex items-center justify-between px-2 py-1.5 rounded-xs hover:bg-surface-container cursor-pointer">
+                <span class="flex items-center gap-2">
+                  <input type="checkbox" checked class="rounded-xs bg-surface-container-lowest border-outline-variant text-primary-container focus:ring-0">
+                  <span data-design-text-token="body-sm" class="font-body text-body-sm text-on-surface">Claude Code</span>
+                </span>
+                <span data-design-text-token="mono-sm" class="font-mono text-mono-sm text-on-surface-variant tabular-nums">612</span>
+              </label>
+              <label class="flex items-center justify-between px-2 py-1.5 rounded-xs hover:bg-surface-container cursor-pointer">
+                <span class="flex items-center gap-2">
+                  <input type="checkbox" checked class="rounded-xs bg-surface-container-lowest border-outline-variant text-primary-container focus:ring-0">
+                  <span data-design-text-token="body-sm" class="font-body text-body-sm text-on-surface">Cursor</span>
+                </span>
+                <span data-design-text-token="mono-sm" class="font-mono text-mono-sm text-on-surface-variant tabular-nums">418</span>
+              </label>
+              <label class="flex items-center justify-between px-2 py-1.5 rounded-xs hover:bg-surface-container cursor-pointer">
+                <span class="flex items-center gap-2">
+                  <input type="checkbox" checked class="rounded-xs bg-surface-container-lowest border-outline-variant text-primary-container focus:ring-0">
+                  <span data-design-text-token="body-sm" class="font-body text-body-sm text-on-surface">VS Code</span>
+                </span>
+                <span data-design-text-token="mono-sm" class="font-mono text-mono-sm text-on-surface-variant tabular-nums">189</span>
+              </label>
+              <label class="flex items-center justify-between px-2 py-1.5 rounded-xs hover:bg-surface-container cursor-pointer">
+                <span class="flex items-center gap-2">
+                  <input type="checkbox" checked class="rounded-xs bg-surface-container-lowest border-outline-variant text-primary-container focus:ring-0">
+                  <span data-design-text-token="body-sm" class="font-body text-body-sm text-on-surface">OpenCode</span>
+                </span>
+                <span data-design-text-token="mono-sm" class="font-mono text-mono-sm text-on-surface-variant tabular-nums">65</span>
+              </label>
+            </div>
+          </div>
+
+          <div class="flex flex-col gap-2">
+            <label for="project-select" data-design-text-token="label-md" class="font-label text-label-md text-on-surface">Filter by project</label>
+            <select id="project-select" class="bg-surface-container-lowest border border-outline-variant rounded-sm px-2.5 py-1.5 text-body-sm text-on-surface focus:border-primary focus:ring-0">
+              <option>All tracked projects (14)</option>
+              <option>agentvault-daemon</option>
+              <option>nexus-compiler</option>
+              <option>finops-ledger-api</option>
+              <option>tauri-ipc-bridge</option>
+              <option>prisma-edge-cache</option>
+            </select>
+          </div>
+
+          <div class="flex flex-col gap-2">
+            <span data-design-text-token="label-md" class="font-label text-label-md text-on-surface">Filter by date</span>
+            <div class="grid grid-cols-2 gap-1.5">
+              <button type="button" class="px-2.5 py-1.5 rounded-xs bg-surface-container-high border border-primary text-on-surface text-left">
+                <span data-design-text-token="label-sm" class="font-label text-label-sm">Last 24h</span>
+              </button>
+              <button type="button" class="px-2.5 py-1.5 rounded-xs bg-surface-container border border-outline-variant text-on-surface-variant hover:text-on-surface text-left">
+                <span data-design-text-token="label-sm" class="font-label text-label-sm">Last 7 days</span>
+              </button>
+              <button type="button" class="px-2.5 py-1.5 rounded-xs bg-surface-container border border-outline-variant text-on-surface-variant hover:text-on-surface text-left">
+                <span data-design-text-token="label-sm" class="font-label text-label-sm">Last 30 days</span>
+              </button>
+              <button type="button" class="px-2.5 py-1.5 rounded-xs bg-surface-container border border-outline-variant text-on-surface-variant hover:text-on-surface text-left">
+                <span data-design-text-token="label-sm" class="font-label text-label-sm">All time</span>
+              </button>
+            </div>
+          </div>
+        </section>
+
+        <!-- Main Session List Panel (9 cols) -->
+        <section aria-label="Session list" class="col-span-9 p-6 flex flex-col gap-4">
+          <div class="flex items-center justify-between">
+            <div class="flex items-center gap-2">
+              <h2 data-design-text-token="title-md" class="font-title text-title-md text-on-surface">18 Sessions</h2>
+              <span data-design-text-token="body-sm" class="font-body text-body-sm text-on-surface-variant">Sorted by last activity</span>
+            </div>
+            <div class="flex items-center gap-2">
+              <button type="button" class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-sm bg-surface-container border border-outline-variant text-on-surface hover:bg-surface-container-high transition-colors duration-state-change">
+                <i data-lucide="download" class="w-3.5 h-3.5 text-on-surface-variant"></i>
+                <span data-design-text-token="label-md" class="font-label text-label-md">Export JSONL</span>
+              </button>
+            </div>
+          </div>
+
+          <div class="flex flex-col gap-2.5">
+            <!-- Session Card 1 (Active) -->
+            <a href="../session-details/SessionDetails.html" class="bg-surface-container border border-outline-variant rounded-md p-4 hover:bg-surface-container-high hover:border-outline transition-colors duration-state-change flex items-center justify-between gap-4">
+              <div class="flex flex-col gap-1.5 min-w-0">
+                <div class="flex items-center gap-2.5">
+                  <span class="w-2 h-2 rounded-full bg-success shrink-0"></span>
+                  <h3 data-design-text-token="title-md" class="font-title text-title-md text-on-surface">Implement SQLite WAL indexer &amp; file watcher</h3>
+                  <span data-design-text-token="label-sm" class="font-label text-label-sm px-2 py-0.5 rounded-xs bg-secondary-container text-on-secondary-container">Claude Code</span>
+                </div>
+                <p data-design-text-token="mono-sm" class="font-mono text-mono-sm text-on-surface-variant">C:\Users\mchen\repos\agentvault-daemon</p>
+              </div>
+              <div class="flex items-center gap-6 shrink-0">
+                <div class="flex flex-col items-end">
+                  <span data-design-text-token="label-sm" class="font-label text-label-sm text-on-surface-variant">Start — End</span>
+                  <span data-design-text-token="mono-sm" class="font-mono text-mono-sm text-on-surface tabular-nums">13:52:10 — Active</span>
+                </div>
+                <div class="flex flex-col items-end">
+                  <span data-design-text-token="label-sm" class="font-label text-label-sm text-on-surface-variant">Prompts</span>
+                  <span data-design-text-token="mono-md" class="font-mono text-mono-md text-on-surface tabular-nums">19</span>
+                </div>
+                <i data-lucide="chevron-right" class="w-4 h-4 text-on-surface-variant"></i>
+              </div>
+            </a>
+
+            <!-- Session Card 2 -->
+            <a href="../session-details/SessionDetails.html" class="bg-surface-container border border-outline-variant rounded-md p-4 hover:bg-surface-container-high hover:border-outline transition-colors duration-state-change flex items-center justify-between gap-4">
+              <div class="flex flex-col gap-1.5 min-w-0">
+                <div class="flex items-center gap-2.5">
+                  <span class="w-2 h-2 rounded-full bg-success shrink-0"></span>
+                  <h3 data-design-text-token="title-md" class="font-title text-title-md text-on-surface">Fix AST parser memory leak on large TS files</h3>
+                  <span data-design-text-token="label-sm" class="font-label text-label-sm px-2 py-0.5 rounded-xs bg-secondary-container text-on-secondary-container">Cursor</span>
+                </div>
+                <p data-design-text-token="mono-sm" class="font-mono text-mono-sm text-on-surface-variant">C:\Users\mchen\repos\nexus-compiler</p>
+              </div>
+              <div class="flex items-center gap-6 shrink-0">
+                <div class="flex flex-col items-end">
+                  <span data-design-text-token="label-sm" class="font-label text-label-sm text-on-surface-variant">Start — End</span>
+                  <span data-design-text-token="mono-sm" class="font-mono text-mono-sm text-on-surface tabular-nums">13:18:04 — Active</span>
+                </div>
+                <div class="flex flex-col items-end">
+                  <span data-design-text-token="label-sm" class="font-label text-label-sm text-on-surface-variant">Prompts</span>
+                  <span data-design-text-token="mono-md" class="font-mono text-mono-md text-on-surface tabular-nums">14</span>
+                </div>
+                <i data-lucide="chevron-right" class="w-4 h-4 text-on-surface-variant"></i>
+              </div>
+            </a>
+
+            <!-- Session Card 3 -->
+            <a href="../session-details/SessionDetails.html" class="bg-surface-container border border-outline-variant rounded-md p-4 hover:bg-surface-container-high hover:border-outline transition-colors duration-state-change flex items-center justify-between gap-4">
+              <div class="flex flex-col gap-1.5 min-w-0">
+                <div class="flex items-center gap-2.5">
+                  <span class="w-2 h-2 rounded-full bg-outline shrink-0"></span>
+                  <h3 data-design-text-token="title-md" class="font-title text-title-md text-on-surface">Add Stripe webhook idempotency middleware</h3>
+                  <span data-design-text-token="label-sm" class="font-label text-label-sm px-2 py-0.5 rounded-xs bg-surface-container-high text-on-surface-variant border border-outline-variant shrink-0">VS Code</span>
+                </div>
+                <p data-design-text-token="mono-sm" class="font-mono text-mono-sm text-on-surface-variant">D:\Work\finops-ledger-api</p>
+              </div>
+              <div class="flex items-center gap-6 shrink-0">
+                <div class="flex flex-col items-end">
+                  <span data-design-text-token="label-sm" class="font-label text-label-sm text-on-surface-variant">Start — End</span>
+                  <span data-design-text-token="mono-sm" class="font-mono text-mono-sm text-on-surface tabular-nums">12:04:33 — 12:41:19</span>
+                </div>
+                <div class="flex flex-col items-end">
+                  <span data-design-text-token="label-sm" class="font-label text-label-sm text-on-surface-variant">Prompts</span>
+                  <span data-design-text-token="mono-md" class="font-mono text-mono-md text-on-surface tabular-nums">8</span>
+                </div>
+                <i data-lucide="chevron-right" class="w-4 h-4 text-on-surface-variant"></i>
+              </div>
+            </a>
+
+            <!-- Session Card 4 -->
+            <a href="../session-details/SessionDetails.html" class="bg-surface-container border border-outline-variant rounded-md p-4 hover:bg-surface-container-high hover:border-outline transition-colors duration-state-change flex items-center justify-between gap-4">
+              <div class="flex flex-col gap-1.5 min-w-0">
+                <div class="flex items-center gap-2.5">
+                  <span class="w-2 h-2 rounded-full bg-outline shrink-0"></span>
+                  <h3 data-design-text-token="title-md" class="font-title text-title-md text-on-surface">Migrate Windows named pipes to Tokio async</h3>
+                  <span data-design-text-token="label-sm" class="font-label text-label-sm px-2 py-0.5 rounded-xs bg-secondary-container text-on-secondary-container">Claude Code</span>
+                </div>
+                <p data-design-text-token="mono-sm" class="font-mono text-mono-sm text-on-surface-variant">C:\Users\mchen\repos\tauri-ipc-bridge</p>
+              </div>
+              <div class="flex items-center gap-6 shrink-0">
+                <div class="flex flex-col items-end">
+                  <span data-design-text-token="label-sm" class="font-label text-label-sm text-on-surface-variant">Start — End</span>
+                  <span data-design-text-token="mono-sm" class="font-mono text-mono-sm text-on-surface tabular-nums">10:12:45 — 11:34:02</span>
+                </div>
+                <div class="flex flex-col items-end">
+                  <span data-design-text-token="label-sm" class="font-label text-label-sm text-on-surface-variant">Prompts</span>
+                  <span data-design-text-token="mono-md" class="font-mono text-mono-md text-on-surface tabular-nums">23</span>
+                </div>
+                <i data-lucide="chevron-right" class="w-4 h-4 text-on-surface-variant"></i>
+              </div>
+            </a>
+
+            <!-- Session Card 5 -->
+            <a href="../session-details/SessionDetails.html" class="bg-surface-container border border-outline-variant rounded-md p-4 hover:bg-surface-container-high hover:border-outline transition-colors duration-state-change flex items-center justify-between gap-4">
+              <div class="flex flex-col gap-1.5 min-w-0">
+                <div class="flex items-center gap-2.5">
+                  <span class="w-2 h-2 rounded-full bg-outline shrink-0"></span>
+                  <h3 data-design-text-token="title-md" class="font-title text-title-md text-on-surface">Optimize Redis pipeline batching</h3>
+                  <span data-design-text-token="label-sm" class="font-label text-label-sm px-2 py-0.5 rounded-xs bg-tertiary-container text-on-tertiary-container">OpenCode</span>
+                </div>
+                <p data-design-text-token="mono-sm" class="font-mono text-mono-sm text-on-surface-variant">D:\Work\prisma-edge-cache</p>
+              </div>
+              <div class="flex items-center gap-6 shrink-0">
+                <div class="flex flex-col items-end">
+                  <span data-design-text-token="label-sm" class="font-label text-label-sm text-on-surface-variant">Start — End</span>
+                  <span data-design-text-token="mono-sm" class="font-mono text-mono-sm text-on-surface tabular-nums">08:40:12 — 09:15:48</span>
+                </div>
+                <div class="flex flex-col items-end">
+                  <span data-design-text-token="label-sm" class="font-label text-label-sm text-on-surface-variant">Prompts</span>
+                  <span data-design-text-token="mono-md" class="font-mono text-mono-md text-on-surface tabular-nums">6</span>
+                </div>
+                <i data-lucide="chevron-right" class="w-4 h-4 text-on-surface-variant"></i>
+              </div>
+            </a>
+
+            <!-- Session Card 6 -->
+            <a href="../session-details/SessionDetails.html" class="bg-surface-container border border-outline-variant rounded-md p-4 hover:bg-surface-container-high hover:border-outline transition-colors duration-state-change flex items-center justify-between gap-4">
+              <div class="flex flex-col gap-1.5 min-w-0">
+                <div class="flex items-center gap-2.5">
+                  <span class="w-2 h-2 rounded-full bg-outline shrink-0"></span>
+                  <h3 data-design-text-token="title-md" class="font-title text-title-md text-on-surface">Add NTFS ReadDirectoryChangesW debounce</h3>
+                  <span data-design-text-token="label-sm" class="font-label text-label-sm px-2 py-0.5 rounded-xs bg-secondary-container text-on-secondary-container">Cursor</span>
+                </div>
+                <p data-design-text-token="mono-sm" class="font-mono text-mono-sm text-on-surface-variant">C:\Users\mchen\repos\agentvault-daemon</p>
+              </div>
+              <div class="flex items-center gap-6 shrink-0">
+                <div class="flex flex-col items-end">
+                  <span data-design-text-token="label-sm" class="font-label text-label-sm text-on-surface-variant">Start — End</span>
+                  <span data-design-text-token="mono-sm" class="font-mono text-mono-sm text-on-surface tabular-nums">Yesterday — 22:19:04</span>
+                </div>
+                <div class="flex flex-col items-end">
+                  <span data-design-text-token="label-sm" class="font-label text-label-sm text-on-surface-variant">Prompts</span>
+                  <span data-design-text-token="mono-md" class="font-mono text-mono-md text-on-surface tabular-nums">11</span>
+                </div>
+                <i data-lucide="chevron-right" class="w-4 h-4 text-on-surface-variant"></i>
+              </div>
+            </a>
+          </div>
+        </section>
+      </main>
+    </div>
+  </div>
+
+
+</body></html>
