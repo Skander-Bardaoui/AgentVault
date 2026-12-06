@@ -4,7 +4,6 @@ import type { ProjectDto } from '../channels';
 import type { DatabaseService } from '../db/database';
 import {
   canonicalPath,
-  isSameOrWithin,
   pathKey,
 } from '../monitoring/paths';
 
@@ -42,14 +41,18 @@ export class ConversationProjectResolver {
       return cached.project;
     }
 
-    const known = this.findKnownProject(start);
-    if (known) {
-      this.cache.set(key, { project: known, expiresAt: Date.now() + CACHE_TTL_MS });
-      return known;
-    }
+    const knownByPath = this.knownProjectsByPath();
 
     let current = start;
     for (let level = 0; level < MAX_LEVELS; level += 1) {
+      // Resolve from the deepest folder outward so a nested project's own
+      // markers win over a known ancestor project (for example a stray
+      // package.json in the user's home directory).
+      const known = knownByPath.get(pathKey(current));
+      if (known) {
+        this.cache.set(key, { project: known, expiresAt: Date.now() + CACHE_TTL_MS });
+        return known;
+      }
       if (this.hasIndicator(current)) {
         const name =
           path.basename(current) ||
@@ -74,16 +77,12 @@ export class ConversationProjectResolver {
     this.cache.clear();
   }
 
-  private findKnownProject(start: string): ProjectDto | null {
-    let best: ProjectDto | null = null;
+  private knownProjectsByPath(): Map<string, ProjectDto> {
+    const map = new Map<string, ProjectDto>();
     for (const project of this.db.projects.list()) {
-      if (isSameOrWithin(start, project.absolutePath)) {
-        if (!best || project.absolutePath.length > best.absolutePath.length) {
-          best = project;
-        }
-      }
+      map.set(pathKey(project.absolutePath), project);
     }
-    return best;
+    return map;
   }
 
   private hasIndicator(directory: string): boolean {

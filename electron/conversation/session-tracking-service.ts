@@ -108,6 +108,29 @@ export class SessionTrackingService {
     return this.db.sessions.markCapturedSessionsIdle();
   }
 
+  repairProjectAttribution(): number {
+    const rows = this.db.connection
+      .prepare<
+        [],
+        { id: string; project_path: string | null; working_directory: string }
+      >(
+        `SELECT s.id, p.absolute_path AS project_path, s.working_directory
+         FROM sessions s LEFT JOIN projects p ON p.id = s.project_id`,
+      )
+      .all();
+    let updated = 0;
+    for (const row of rows) {
+      if (!row.working_directory || row.working_directory === 'Not reported') continue;
+      const project = this.resolver.resolve(row.working_directory);
+      if (!project) continue;
+      const currentLength = row.project_path?.length ?? 0;
+      if (project.absolutePath.length <= currentLength) continue;
+      this.db.sessions.updateCapture(row.id, { projectId: project.id });
+      updated += 1;
+    }
+    return updated;
+  }
+
   sweepIdle(activeCutoff: string): number {
     return this.db.sessions.idleCapturedSessions(activeCutoff);
   }
@@ -117,9 +140,17 @@ export class SessionTrackingService {
   }
 
   private touchExisting(session: SessionDto, event: NormalizedConversationEvent): SessionDto {
+    const resolved = event.workingDirectory
+      ? this.resolver.resolve(event.workingDirectory)
+      : null;
+    // Older sessions may be attached to a broad ancestor project (for example
+    // a home-directory project). Promote them once a more specific project for
+    // their working directory resolves.
+    const currentProjectLength = session.projectPath?.length ?? 0;
     const project =
-      session.projectId === null && event.workingDirectory
-        ? this.resolver.resolve(event.workingDirectory)
+      resolved &&
+      (session.projectId === null || resolved.absolutePath.length > currentProjectLength)
+        ? resolved
         : null;
     const suppliedDirectory = event.workingDirectory
       ? canonicalPath(event.workingDirectory)

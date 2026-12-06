@@ -9,6 +9,7 @@ import { ConversationPersistenceService } from '../electron/conversation/convers
 import { AgentEventNormalizer } from '../electron/conversation/event-normalizer';
 import { FileCorrelationService } from '../electron/conversation/file-correlation-service';
 import { SessionTrackingService } from '../electron/conversation/session-tracking-service';
+import { ConversationProjectResolver } from '../electron/conversation/project-resolver';
 import { QoderConversationAdapter } from '../electron/conversation/adapters/qoder-transcript';
 import { ClaudeCodeConversationAdapter } from '../electron/conversation/adapters/claude-code-transcript';
 import { OpenCodeConversationAdapter } from '../electron/conversation/adapters/opencode-plugin-adapter';
@@ -724,5 +725,92 @@ describe('documented transcript adapters', () => {
     assert.equal(availability.available, true);
     assert.equal(availability.requiresSetup, false);
     await service.dispose();
+  });
+});
+
+describe('ConversationProjectResolver', () => {
+  it('prefers a nested project over a known ancestor project', () => {
+    const db = memoryDatabase();
+    const home = makeTempDir('agentvault-project-resolver-');
+    fs.writeFileSync(path.join(home, 'package.json'), '{}');
+    const nested = path.join(home, 'work', 'nested-app');
+    fs.mkdirSync(nested, { recursive: true });
+    fs.writeFileSync(path.join(nested, 'package.json'), '{}');
+
+    db.projects.create({ name: 'home', absolutePath: home });
+    const resolver = new ConversationProjectResolver(db);
+    const resolved = resolver.resolve(path.join(nested, 'src'));
+
+    assert.ok(resolved);
+    assert.equal(resolved.absolutePath, nested);
+  });
+
+  it('keeps matching a known project without its own markers', () => {
+    const db = memoryDatabase();
+    const home = makeTempDir('agentvault-project-resolver-');
+    const plain = path.join(home, 'plain-folder', 'sub');
+    fs.mkdirSync(plain, { recursive: true });
+    const project = db.projects.create({ name: 'home', absolutePath: home });
+
+    const resolver = new ConversationProjectResolver(db);
+    assert.equal(resolver.resolve(plain)?.id, project.id);
+  });
+
+  it('promotes an existing session to a more specific project', () => {
+    const db = memoryDatabase();
+    registerAgents(db);
+    const home = makeTempDir('agentvault-project-promotion-');
+    fs.writeFileSync(path.join(home, 'package.json'), '{}');
+    const nested = path.join(home, 'apps', 'nested');
+    fs.mkdirSync(nested, { recursive: true });
+    fs.writeFileSync(path.join(nested, 'package.json'), '{}');
+    const homeProject = db.projects.create({ name: 'home', absolutePath: home });
+    const agent = db.agents.getByAgentKey('qoder');
+    assert.ok(agent);
+    db.sessions.create({
+      agentId: agent.id,
+      projectId: homeProject.id,
+      externalSessionId: 'promotion-session',
+      title: 'promotion test',
+      workingDirectory: nested,
+      startedAt: '2026-01-01T00:00:00.000Z',
+      status: 'active',
+    });
+
+    const tracking = new SessionTrackingService(db);
+    const promoted = tracking.ensureSession({
+      agentKey: 'qoder',
+      eventType: 'USER_PROMPT',
+      eventKey: 'promotion|1',
+      sessionExternalId: 'promotion-session',
+      promptText: 'hello',
+      workingDirectory: nested,
+      timestamp: '2026-01-01T00:10:00.000Z',
+      captureSource: 'transcript',
+    }).session;
+
+    assert.notEqual(promoted.projectId, homeProject.id);
+    assert.equal(promoted.projectName, 'nested');
+  });
+
+  it('repairs sessions parked on an ancestor project at startup', () => {
+    const db = memoryDatabase();
+    const home = makeTempDir('agentvault-project-repair-');
+    fs.writeFileSync(path.join(home, 'package.json'), '{}');
+    const nested = path.join(home, 'apps', 'nested');
+    fs.mkdirSync(nested, { recursive: true });
+    fs.writeFileSync(path.join(nested, 'package.json'), '{}');
+    const homeProject = db.projects.create({ name: 'home', absolutePath: home });
+    const session = db.sessions.create({
+      projectId: homeProject.id,
+      title: 'repair test',
+      workingDirectory: nested,
+      startedAt: '2026-01-01T00:00:00.000Z',
+      status: 'active',
+    });
+
+    const tracking = new SessionTrackingService(db);
+    assert.equal(tracking.repairProjectAttribution(), 1);
+    assert.equal(db.sessions.getById(session.id)?.projectName, 'nested');
   });
 });

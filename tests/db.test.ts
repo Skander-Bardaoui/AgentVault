@@ -519,6 +519,25 @@ describe('CRUD operations', () => {
     assert.equal(service.sessions.list({ limit: 1, offset: 1 }).length, 1);
   });
 
+  it('includes long-running sessions in date filters by latest activity', () => {
+    const service = memoryService();
+    const { session } = seed(service);
+    service.prompts.create({
+      sessionId: session.id,
+      sequenceNumber: 2,
+      promptText: 'Follow-up after a long break',
+      sentAt: '2026-03-01T00:00:00.000Z',
+    });
+
+    const recent = service.sessions.list({
+      since: '2026-02-01T00:00:00.000Z',
+      limit: 50,
+      offset: 0,
+    });
+    assert.equal(recent.length, 1);
+    assert.equal(recent[0]?.id, session.id);
+  });
+
   it('stores and updates application settings', () => {
     const service = memoryService();
     assert.deepEqual(service.settings.getAll(), {});

@@ -79,6 +79,7 @@ export class ConversationCaptureService {
     this.settings = loadConversationSettings(this.db);
     this.applyIncludeHistory(this.settings.includeHistory);
     this.autoSetupAdapters();
+    this.sessionTracking.repairProjectAttribution();
     this.sessionTracking.markInterruptedSessionsIdle();
     this.refreshIntegrationStatuses();
     if (this.settings.enabled) {

@@ -50,7 +50,13 @@ export class SessionsRepository {
       params.push(...filters.agentIds);
     }
     if (filters.since) {
-      conditions.push('s.started_at >= ?');
+      // Long-running sessions must stay visible in "Last 24h"-style ranges when
+      // their latest prompt or response is recent, even if they started earlier.
+      conditions.push(`COALESCE(
+        (SELECT MAX(COALESCE(spr.completed_at, spr.response_started_at, spr.sent_at))
+         FROM prompts spr WHERE spr.session_id = s.id),
+        s.started_at
+      ) >= ?`);
       params.push(filters.since);
     }
     if (filters.search) {
