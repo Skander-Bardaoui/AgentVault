@@ -12,6 +12,7 @@ import {
 import { cx } from '@/lib/cx';
 import { agentvault } from '@/lib/api';
 import { useMonitoringStatus } from '@/lib/useMonitoringStatus';
+import { BrandMark } from '@/components/brand/BrandMark';
 
 interface NavItem {
   label: string;
@@ -31,7 +32,7 @@ const navItems: NavItem[] = [
 export function Sidebar() {
   const { pathname } = useLocation();
   const { data: watcher } = useMonitoringStatus(8000);
-  const [label, setLabel] = useState('v1.6.10-win64');
+  const [label, setLabel] = useState('v1.6.11-win64');
 
   useEffect(() => {
     void agentvault.getAppInfo().then((info) => {
@@ -70,23 +71,7 @@ export function Sidebar() {
     <aside className="flex w-[240px] shrink-0 flex-col justify-between border-r border-outline-variant bg-surface-container-lowest">
       <div className="flex flex-col">
         <div className="flex h-14 items-center gap-2.5 border-b border-outline-variant px-4">
-          <div className="flex h-7 w-7 shrink-0 items-center justify-center rounded-sm bg-primary-container">
-            <svg
-              width="16"
-              height="16"
-              viewBox="0 0 24 24"
-              fill="none"
-              stroke="#FDFAFF"
-              strokeWidth="2"
-              strokeLinecap="round"
-              strokeLinejoin="round"
-              aria-hidden="true"
-            >
-              <path d="M12 2L3 7v10l9 5 9-5V7l-9-5z" />
-              <path d="M12 22V12" />
-              <path d="M21 7l-9 5-9-5" />
-            </svg>
-          </div>
+          <BrandMark size={28} className="shrink-0" />
           <div className="flex flex-col">
             <span className="font-title text-title-md leading-none text-on-surface">AgentVault</span>
             <span className="mt-0.5 font-mono text-mono-sm text-on-surface-variant">

@@ -114,7 +114,7 @@ const unavailable = <T>(): Promise<IpcResult<T>> => Promise.resolve(disconnected
 const fallbackApi: AgentVaultApi = {
   getAppInfo: async () => ({
     name: 'AgentVault',
-    version: '1.6.10',
+    version: '1.6.11',
     platform: 'win32',
     arch: 'x64',
   }),
