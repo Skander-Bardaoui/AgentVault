@@ -1,0 +1,112 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1600 560" width="1600" height="560" role="img" aria-label="AgentVault — local-first recorder for AI coding agents">
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#070A18"/>
+      <stop offset="0.55" stop-color="#0B1124"/>
+      <stop offset="1" stop-color="#070A18"/>
+    </linearGradient>
+    <radialGradient id="glowA" cx="0.16" cy="0.28" r="0.55">
+      <stop offset="0" stop-color="#5E6AD2" stop-opacity="0.38"/>
+      <stop offset="1" stop-color="#5E6AD2" stop-opacity="0"/>
+    </radialGradient>
+    <radialGradient id="glowB" cx="0.88" cy="0.82" r="0.5">
+      <stop offset="0" stop-color="#22D3EE" stop-opacity="0.16"/>
+      <stop offset="1" stop-color="#22D3EE" stop-opacity="0"/>
+    </radialGradient>
+    <pattern id="grid" width="52" height="52" patternUnits="userSpaceOnUse">
+      <path d="M52 0H0V52" fill="none" stroke="#7E8CFF" stroke-opacity="0.06" stroke-width="1"/>
+    </pattern>
+    <linearGradient id="tile" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#6D7BEA"/>
+      <stop offset="1" stop-color="#3B45A8"/>
+    </linearGradient>
+    <linearGradient id="shine" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#ffffff" stop-opacity="0.18"/>
+      <stop offset="0.55" stop-color="#ffffff" stop-opacity="0"/>
+    </linearGradient>
+    <linearGradient id="pulse" x1="0" y1="0" x2="1" y2="0">
+      <stop offset="0" stop-color="#22D3EE" stop-opacity="0"/>
+      <stop offset="0.25" stop-color="#8FE9FF"/>
+      <stop offset="0.75" stop-color="#8FE9FF"/>
+      <stop offset="1" stop-color="#22D3EE" stop-opacity="0"/>
+    </linearGradient>
+    <linearGradient id="name" x1="0" y1="0" x2="1" y2="0">
+      <stop offset="0" stop-color="#FFFFFF"/>
+      <stop offset="0.7" stop-color="#E8EBFF"/>
+      <stop offset="1" stop-color="#B9C2FF"/>
+    </linearGradient>
+    <filter id="soft" x="-40%" y="-40%" width="180%" height="180%">
+      <feGaussianBlur stdDeviation="10"/>
+    </filter>
+    <style>
+      .floaty { animation: floaty 6s ease-in-out infinite; }
+      @keyframes floaty { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(-9px); } }
+      .trace { stroke-dasharray: 320 1280; animation: trace 6s linear infinite; }
+      @keyframes trace { from { stroke-dashoffset: 1600; } to { stroke-dashoffset: 0; } }
+      .blip { animation: blip 6s ease-in-out infinite; }
+      @keyframes blip { 0%, 100% { opacity: 0.25; } 50% { opacity: 0.9; } }
+      .dot1 { animation: drift 9s ease-in-out infinite; }
+      .dot2 { animation: drift 11s ease-in-out infinite reverse; }
+      @keyframes drift { 0%, 100% { transform: translate(0, 0); opacity: 0.35; } 50% { transform: translate(8px, -16px); opacity: 0.8; } }
+    </style>
+  </defs>
+
+  <rect width="1600" height="560" fill="url(#bg)"/>
+  <rect width="1600" height="560" fill="url(#grid)"/>
+  <ellipse cx="200" cy="150" rx="620" ry="430" fill="url(#glowA)"/>
+  <ellipse cx="1420" cy="470" rx="520" ry="360" fill="url(#glowB)"/>
+
+  <g class="dot1">
+    <circle cx="1210" cy="120" r="4" fill="#8FE9FF" opacity="0.5"/>
+    <circle cx="1345" cy="208" r="3" fill="#B9C2FF" opacity="0.4"/>
+  </g>
+  <g class="dot2">
+    <circle cx="1060" cy="330" r="3.5" fill="#6D7BEA" opacity="0.6"/>
+    <circle cx="1470" cy="300" r="2.5" fill="#8FE9FF" opacity="0.45"/>
+  </g>
+
+  <g class="floaty">
+    <ellipse cx="216" cy="268" rx="150" ry="150" fill="#5E6AD2" opacity="0.28" filter="url(#soft)"/>
+    <g transform="translate(106 168) scale(0.42)">
+      <rect x="12" y="12" width="488" height="488" rx="116" fill="url(#tile)"/>
+      <rect x="12" y="12" width="488" height="488" rx="116" fill="url(#shine)"/>
+      <rect x="12.5" y="12.5" width="487" height="487" rx="115.5" fill="none" stroke="#ffffff" stroke-opacity="0.14"/>
+      <path d="M176 368 L256 160 L336 368" fill="none" stroke="#FDFAFF" stroke-width="54" stroke-linecap="round" stroke-linejoin="round"/>
+      <path d="M120 300 H198 L216 252 L242 336 L262 300 H392" fill="none" stroke="#3B45A8" stroke-width="52" stroke-linecap="round" stroke-linejoin="round"/>
+      <path d="M120 300 H198 L216 252 L242 336 L262 300 H392" fill="none" stroke="#8FE9FF" stroke-width="30" stroke-linecap="round" stroke-linejoin="round"/>
+    </g>
+  </g>
+
+  <g font-family="Segoe UI, Inter, Arial, sans-serif">
+    <text x="392" y="252" font-size="96" font-weight="800" letter-spacing="-1.5" fill="url(#name)">AgentVault</text>
+    <text x="396" y="316" font-size="29" fill="#A9B1D6">Local-first recorder for your AI coding agents</text>
+
+    <g font-size="20" font-weight="600">
+      <g transform="translate(396 348)">
+        <rect width="222" height="50" rx="25" fill="#5E6AD2" fill-opacity="0.14" stroke="#8FE9FF" stroke-opacity="0.35"/>
+        <text x="111" y="32" text-anchor="middle" fill="#CBD5FF">Session capture</text>
+      </g>
+      <g transform="translate(634 348)">
+        <rect width="228" height="50" rx="25" fill="#5E6AD2" fill-opacity="0.14" stroke="#8FE9FF" stroke-opacity="0.35"/>
+        <text x="114" y="32" text-anchor="middle" fill="#CBD5FF">File correlation</text>
+      </g>
+      <g transform="translate(878 348)">
+        <rect width="186" height="50" rx="25" fill="#5E6AD2" fill-opacity="0.14" stroke="#22D3EE" stroke-opacity="0.4"/>
+        <text x="93" y="32" text-anchor="middle" fill="#8FE9FF">100% local</text>
+      </g>
+    </g>
+
+    <g transform="translate(1234 74)">
+      <rect width="272" height="46" rx="23" fill="#0E1430" stroke="#7E8CFF" stroke-opacity="0.35"/>
+      <circle cx="26" cy="23" r="5" fill="#34D399" class="blip"/>
+      <text x="46" y="30" font-size="18" font-family="Consolas, Menlo, monospace" fill="#9BA3C7">v1.6.11 · Windows x64</text>
+    </g>
+  </g>
+
+  <g fill="none">
+    <path d="M0 470 H470 L512 402 L566 512 L612 448 L648 470 H1600" stroke="#8FE9FF" stroke-opacity="0.12" stroke-width="3"/>
+    <path d="M0 470 H470 L512 402 L566 512 L612 448 L648 470 H1600" stroke="url(#pulse)" stroke-opacity="0.22" stroke-width="4"/>
+    <path d="M0 470 H470 L512 402 L566 512 L612 448 L648 470 H1600" stroke="url(#pulse)" stroke-opacity="0.5" stroke-width="6" class="trace" filter="url(#soft)"/>
+    <path d="M0 470 H470 L512 402 L566 512 L612 448 L648 470 H1600" stroke="url(#pulse)" stroke-width="4" class="trace"/>
+  </g>
+</svg>

@@ -1,8 +1,84 @@
-# AgentVault
+<div align="center">
+  <img src="assets/readme/hero.svg" alt="AgentVault — local-first recorder for AI coding agents" width="100%" />
+</div>
 
-Local-first Windows desktop monitor for AI coding agents. AgentVault observes the coding agents already running on your machine, records sessions and prompts, and correlates file changes with the prompts that likely caused them.
+<p align="center">
+  <a href="https://github.com/Skander-Bardaoui/AgentVault/releases/latest"><img src="https://img.shields.io/github/v/release/Skander-Bardaoui/AgentVault?color=5E6AD2&label=release" alt="Latest release" /></a>
+  <img src="https://img.shields.io/badge/platform-Windows%2010%20%2F%2011%20x64-5E6AD2" alt="Windows 10/11 x64" />
+  <img src="https://img.shields.io/badge/storage-SQLite-22D3EE" alt="SQLite storage" />
+  <img src="https://img.shields.io/badge/telemetry-none-34D399" alt="No telemetry" />
+</p>
 
-All data stays on your computer. There is no cloud service, telemetry upload, or hosted backend.
+<h3 align="center">Every prompt, every file, accounted for — entirely on your machine.</h3>
+
+<p align="center">
+  AgentVault is a local-first Windows app that observes the AI coding agents already running on your computer.
+  It records sessions and prompts, watches the files they touch, and shows which change came from which request —
+  with visible evidence instead of guesswork.
+</p>
+
+<p align="center">
+  <a href="https://github.com/Skander-Bardaoui/AgentVault/releases/download/v1.6.11/AgentVault-Setup-1.6.11-x64.exe"><b>Download for Windows</b></a>
+  &nbsp;·&nbsp;
+  <a href="#build-from-source">Build from source</a>
+  &nbsp;·&nbsp;
+  <a href="https://github.com/Skander-Bardaoui/AgentVault/releases">All releases</a>
+</p>
+
+---
+
+## Why AgentVault
+
+AI agents write a lot of code. When you come back to a branch a week later, the question is always the same:
+**why does this file look like this?**
+
+AgentVault keeps the paper trail:
+
+| Capture | Correlate | Inspect |
+| --- | --- | --- |
+| Reads local session logs and agent spool files to record each prompt and response, without uploading anything. | Links file changes to the prompt and tool events that produced them, with a confidence score and the evidence behind it. | Browse sessions, diffs, function-level changes, and per-project activity from a single offline dashboard. |
+
+## A look inside
+
+<p align="center">
+  <img src="assets/readme/dashboard.webp" alt="AgentVault dashboard with session, prompt, file and code-intelligence totals" width="100%" />
+</p>
+
+Sessions, prompts, tracked projects, file changes, and code-intelligence totals at a glance — with active sessions surfaced first.
+
+<p align="center">
+  <img src="assets/readme/session-details.webp" alt="Session details with prompt timeline, file changes, and attribution evidence" width="100%" />
+</p>
+
+Open any session to replay its prompt timeline, see the files each prompt changed, and inspect attribution evidence: tool events, timing, working directory, and symbol-level diffs.
+
+<table>
+  <tr>
+    <td width="33%" align="center">
+      <a href="assets/readme/sessions.webp"><img src="assets/readme/sessions.webp" alt="Sessions explorer with filters" width="100%" /></a>
+      <sub><b>Sessions explorer</b><br />Search, filter by agent, project or date</sub>
+    </td>
+    <td width="33%" align="center">
+      <a href="assets/readme/file-activity.webp"><img src="assets/readme/file-activity.webp" alt="File activity explorer" width="100%" /></a>
+      <sub><b>File activity</b><br />Every AI-attributed change, with confidence</sub>
+    </td>
+    <td width="33%" align="center">
+      <a href="assets/readme/projects.webp"><img src="assets/readme/projects.webp" alt="Tracked projects" width="100%" /></a>
+      <sub><b>Projects</b><br />Per-folder sessions, prompts and changes</sub>
+    </td>
+  </tr>
+</table>
+
+## Highlights
+
+- **Local by construction.** SQLite database, no cloud service, no telemetry upload, no hosted backend.
+- **Honest attribution.** Every file change carries a confidence level and evidence. Manual edits are never labeled as AI-generated.
+- **Agent detection.** Finds the supported AI coding tools installed on your machine and shows each one's explicit capture-support level.
+- **Recursive monitoring.** Watch chosen folders; session project folders are picked up automatically, with exclusions when you need them.
+- **Nested-project aware.** Projects are resolved from session metadata, so a nested repository stays its own project and a marker-less monitored folder owns its sessions.
+- **Function-level insight.** Tree-sitter (WASM) analysis turns file diffs into added, modified, and deleted symbols.
+- **Built for daily use.** System tray, optional launch at startup, background monitoring, backups, restore, and one-click pause.
+- **Reopen the past.** Date filters are based on latest activity, so long-running sessions stay visible in "Last 24h".
 
 ## Download & install
 
@@ -14,7 +90,7 @@ All data stays on your computer. There is no cloud service, telemetry upload, or
    - Start Menu and Desktop shortcuts
 4. Launch AgentVault from the Start Menu.
 
-Requirements: Windows 10 or 11, 64-bit.
+**Requirements:** Windows 10 or 11, 64-bit.
 
 The installer is currently unsigned, so Windows SmartScreen may show a warning. Choose **More info → Run anyway** to continue.
 
@@ -34,17 +110,19 @@ Use Windows Settings → Apps → AgentVault → Uninstall, or the uninstaller i
 
 Delete that folder manually if you want to erase all captured data. Backups can also be created and restored from **Settings → Data Safety** before uninstalling.
 
-## Features
+## Supported agents
 
-- Dashboard for sessions, prompts, tracked projects, and code-intelligence totals
-- Global file monitoring across chosen folders, with automatic monitoring of session project folders and exclusions
-- Agent detection for supported local AI coding tools
-- Conversation capture with explicit support levels
-- Prompt-to-file-change correlation with visible confidence and evidence
-- Tree-sitter (WASM) code analysis for function-level changes
-- System tray, optional start with Windows, and background monitoring
-- Local SQLite storage with integrity checks, backups, and restore
-- Data-safety controls and clear pause/exit options
+AgentVault detects popular local AI coding tools — Claude Code, Qoder, Cursor, VS Code, OpenCode, and GitHub Copilot — through process and executable detection. The **AI Agents** screen shows each tool's presence, integration state, and exact capture-support level, so you always know what is being recorded and what is not.
+
+## Data & privacy
+
+| What | Where |
+| --- | --- |
+| Database | `%APPDATA%\agentvault\database\agentvault.db` |
+| Backups | `%APPDATA%\agentvault\backups` |
+| Logs | `%APPDATA%\agentvault\logs\main.log` |
+
+AgentVault does not upload prompts, responses, file contents, or usage data. Manual file changes are never labeled as AI-generated; attribution always exposes confidence and evidence. Monitoring can be paused at any time from the app or the tray.
 
 ## Build from source
 
@@ -59,7 +137,7 @@ npm run dev              # development with Vite + Electron
 Production build and Windows packages:
 
 ```bash
-npm run build            # type-check-free production bundles (renderer + main)
+npm run build            # production bundles (renderer + main)
 npm run typecheck        # TypeScript validation
 npm test                 # full test suite
 npm run dist:win         # NSIS installer + portable exe in release/
@@ -71,14 +149,6 @@ Output artifacts:
 
 - `release/AgentVault-Setup-<version>-x64.exe`
 - `release/AgentVault-Portable-<version>-x64.exe`
-
-## Data & privacy
-
-- Database: `%APPDATA%\agentvault\database\agentvault.db`
-- Backups: `%APPDATA%\agentvault\backups`
-- Logs: `%APPDATA%\agentvault\logs\main.log`
-
-AgentVault does not upload prompts, responses, file contents, or usage data. Manual file changes are never labeled as AI-generated; attribution always exposes confidence and evidence. Monitoring can be paused at any time from the app or tray.
 
 ## License
 
