@@ -756,6 +756,21 @@ describe('ConversationProjectResolver', () => {
     assert.equal(resolver.resolve(plain)?.id, project.id);
   });
 
+  it('treats a monitored folder without markers as its own project', () => {
+    const db = memoryDatabase();
+    const root = makeTempDir('agentvault-project-boundary-');
+    const nested = path.join(root, 'loose-folder', 'deep');
+    fs.mkdirSync(nested, { recursive: true });
+    db.monitoredDirectories.add(root);
+
+    const resolver = new ConversationProjectResolver(db);
+    const resolved = resolver.resolve(nested);
+
+    assert.ok(resolved);
+    assert.equal(resolved.absolutePath, root);
+    assert.equal(resolved.name, path.basename(root));
+  });
+
   it('promotes an existing session to a more specific project', () => {
     const db = memoryDatabase();
     registerAgents(db);

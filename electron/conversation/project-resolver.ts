@@ -4,6 +4,8 @@ import type { ProjectDto } from '../channels';
 import type { DatabaseService } from '../db/database';
 import {
   canonicalPath,
+  displayNameForRoot,
+  isSameOrWithin,
   pathKey,
 } from '../monitoring/paths';
 
@@ -42,6 +44,7 @@ export class ConversationProjectResolver {
     }
 
     const knownByPath = this.knownProjectsByPath();
+    const boundary = this.findMonitoredBoundary(start);
 
     let current = start;
     for (let level = 0; level < MAX_LEVELS; level += 1) {
@@ -60,6 +63,17 @@ export class ConversationProjectResolver {
         const project = this.db.projects.upsert({
           name: name || 'Project',
           absolutePath: current,
+        });
+        this.cache.set(key, { project, expiresAt: Date.now() + CACHE_TTL_MS });
+        return project;
+      }
+      if (boundary && pathKey(current) === pathKey(boundary)) {
+        // A monitored folder without its own project markers still acts as a
+        // project boundary, so its sessions stay under it instead of leaking
+        // to a marker found above it.
+        const project = this.db.projects.upsert({
+          name: displayNameForRoot(boundary),
+          absolutePath: boundary,
         });
         this.cache.set(key, { project, expiresAt: Date.now() + CACHE_TTL_MS });
         return project;
@@ -83,6 +97,18 @@ export class ConversationProjectResolver {
       map.set(pathKey(project.absolutePath), project);
     }
     return map;
+  }
+
+  private findMonitoredBoundary(start: string): string | null {
+    let best: string | null = null;
+    for (const directory of this.db.monitoredDirectories.list()) {
+      const root = canonicalPath(directory.path);
+      if (!isSameOrWithin(start, root)) continue;
+      if (!best || root.length > best.length) {
+        best = root;
+      }
+    }
+    return best;
   }
 
   private hasIndicator(directory: string): boolean {

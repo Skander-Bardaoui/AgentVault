@@ -557,7 +557,10 @@ describe('GlobalMonitoringService integration', () => {
       (value) => Boolean(value),
       'unowned file event',
     );
-    assert.equal(looseRow?.projectId, null);
+    assert.ok(looseRow?.projectId);
+    const rootProject = db.projects.getById(looseRow.projectId as string);
+    assert.ok(rootProject);
+    assert.equal(pathKey(rootProject.absolutePath), pathKey(root));
     await disposeMonitor(monitor);
   });
 

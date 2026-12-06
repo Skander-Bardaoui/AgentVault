@@ -4,7 +4,7 @@ import { withTransaction } from '../db/transaction';
 import type { FileHashService } from './file-hash-service';
 import type { ProcessedFileEvent } from './file-event-processor';
 import type { ProjectIdentifier } from './project-identifier';
-import { displayNameForRoot, pathKey } from './paths';
+import { canonicalPath, displayNameForRoot, pathKey } from './paths';
 
 interface PreparedChange extends NewFileChange {
   projectRoot: string | null;
@@ -28,7 +28,11 @@ export class MonitoringPersistenceService {
 
     const prepared: PreparedChange[] = [];
     for (const event of events) {
-      const projectRoot = await this.projects.identify(event.path, event.rootPath);
+      // Changes that belong to no nested project still belong to the monitored
+      // folder itself, even when that folder has no project markers.
+      const projectRoot =
+        (await this.projects.identify(event.path, event.rootPath)) ??
+        canonicalPath(event.rootPath);
       const hashes = await this.resolveHashes(event);
       prepared.push({
         filePath: event.path,

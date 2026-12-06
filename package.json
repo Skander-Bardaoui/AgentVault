@@ -1,6 +1,6 @@
 {
   "name": "agentvault",
-  "version": "1.6.9",
+  "version": "1.6.10",
   "description": "Local-first Windows desktop monitor for AI coding agents",
   "private": true,
   "main": "dist-electron/main.js",

@@ -31,7 +31,7 @@ const navItems: NavItem[] = [
 export function Sidebar() {
   const { pathname } = useLocation();
   const { data: watcher } = useMonitoringStatus(8000);
-  const [label, setLabel] = useState('v1.6.9-win64');
+  const [label, setLabel] = useState('v1.6.10-win64');
 
   useEffect(() => {
     void agentvault.getAppInfo().then((info) => {
