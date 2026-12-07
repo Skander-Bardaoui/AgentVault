@@ -115,7 +115,7 @@ describe('database initialization', () => {
   it('creates the database directory and applies the initial schema', () => {
     const { service, filePath } = fileService();
     assert.equal(fs.existsSync(filePath), true);
-    assert.equal(service.schemaVersion, 6);
+    assert.equal(service.schemaVersion, 7);
     assert.equal(service.connection.pragma('foreign_keys', { simple: true }), 1);
     assert.equal(String(service.connection.pragma('journal_mode', { simple: true })).toLowerCase(), 'wal');
     assert.equal(service.getInfo().path, filePath);
@@ -176,24 +176,24 @@ describe('migration manager', () => {
 
     const reopened = new DatabaseService(filePath);
     openServices.push(reopened);
-    assert.equal(reopened.schemaVersion, 6);
+    assert.equal(reopened.schemaVersion, 7);
     const result = runMigrations(reopened.connection);
     assert.deepEqual(result.applied, []);
-    assert.equal(result.toVersion, 6);
+    assert.equal(result.toVersion, 7);
   });
 
   it('applies an incremental migration and bumps user_version', () => {
     const service = memoryService();
     const migration: Migration = {
-      version: 7,
+      version: 8,
       name: 'add-test-table',
       up: (db) => {
         db.exec('CREATE TABLE migration_probe (id TEXT PRIMARY KEY)');
       },
     };
     const result = runMigrations(service.connection, [...MIGRATIONS, migration]);
-    assert.deepEqual(result.applied, [7]);
-    assert.equal(getSchemaVersion(service.connection), 7);
+    assert.deepEqual(result.applied, [8]);
+    assert.equal(getSchemaVersion(service.connection), 8);
     const probe = service.connection
       .prepare<[], { name: string }>(
         `SELECT name FROM sqlite_master WHERE type = 'table' AND name = 'migration_probe'`,
@@ -205,7 +205,7 @@ describe('migration manager', () => {
   it('rolls back a failing migration without advancing the version', () => {
     const service = memoryService();
     const failing: Migration = {
-      version: 7,
+      version: 8,
       name: 'failing-migration',
       up: (db) => {
         db.exec('CREATE TABLE should_not_exist (id TEXT PRIMARY KEY)');
@@ -213,7 +213,7 @@ describe('migration manager', () => {
       },
     };
     assert.throws(() => runMigrations(service.connection, [...MIGRATIONS, failing]), /boom/);
-    assert.equal(getSchemaVersion(service.connection), 6);
+    assert.equal(getSchemaVersion(service.connection), 7);
     const table = service.connection
       .prepare<[], { name: string }>(
         `SELECT name FROM sqlite_master WHERE type = 'table' AND name = 'should_not_exist'`,
@@ -787,7 +787,7 @@ describe('persistence', () => {
     assert.equal(reopened.sessions.getById(session.id)?.title, 'Implement SQLite WAL indexer');
     assert.equal(reopened.prompts.listBySession(session.id).length, 1);
     assert.equal(reopened.settings.get('redact_secrets'), 'true');
-    assert.equal(reopened.schemaVersion, 6);
+    assert.equal(reopened.schemaVersion, 7);
   });
 });
 

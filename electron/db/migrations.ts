@@ -434,6 +434,18 @@ export const MIGRATIONS: Migration[] = [
     },
   },
   {
+    version: 7,
+    name: 'file-change-count-indexes',
+    up: (db) => {
+      db.exec(`
+        CREATE INDEX idx_symbol_changes_file_change_type
+          ON code_symbol_changes(file_change_id, change_type);
+        CREATE INDEX idx_code_changes_file_change_type
+          ON code_changes(file_change_id, change_type);
+      `);
+    },
+  },
+  {
     version: 4,
     name: 'conversation-capture',
     up: (db) => {

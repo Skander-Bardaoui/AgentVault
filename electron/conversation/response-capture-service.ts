@@ -1,4 +1,4 @@
-import type { PromptDto } from '../channels';
+import type { PromptRef } from '../db/repositories/prompts';
 import type { DatabaseService } from '../db/database';
 
 function normalize(text: string): string {
@@ -14,11 +14,11 @@ export class ResponseCaptureService {
    * Returns null when the prompt is unknown — responses are never attached to
    * invented prompts.
    */
-  append(promptId: string, text: string, timestamp: string): PromptDto | null {
+  append(promptId: string, text: string, timestamp: string): PromptRef | null {
     const segment = text.trim();
-    if (segment.length === 0) return this.db.prompts.getById(promptId);
+    if (segment.length === 0) return this.db.prompts.getRefById(promptId);
 
-    const prompt = this.db.prompts.getById(promptId);
+    const prompt = this.db.prompts.getRefById(promptId);
     if (!prompt) return null;
 
     const existing = prompt.responseText ?? '';
@@ -27,7 +27,7 @@ export class ResponseCaptureService {
       return prompt;
     }
 
-    return this.db.prompts.update(promptId, {
+    return this.db.prompts.updateRef(promptId, {
       responseText: merged,
       responseStartedAt: prompt.responseStartedAt ?? timestamp,
       status: prompt.status === 'completed' ? 'in_progress' : prompt.status,
@@ -35,11 +35,11 @@ export class ResponseCaptureService {
     });
   }
 
-  complete(promptId: string, timestamp: string): PromptDto | null {
-    const prompt = this.db.prompts.getById(promptId);
+  complete(promptId: string, timestamp: string): PromptRef | null {
+    const prompt = this.db.prompts.getRefById(promptId);
     if (!prompt) return null;
     const hasResponse = (prompt.responseText ?? '').trim().length > 0;
-    return this.db.prompts.update(promptId, {
+    return this.db.prompts.updateRef(promptId, {
       status: 'completed',
       completedAt: timestamp,
       captureCompleteness: hasResponse ? 'complete' : 'partial',

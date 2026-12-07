@@ -19,16 +19,46 @@ export interface UpdatePrompt {
   captureCompleteness?: CaptureCompleteness;
 }
 
+/**
+ * Lightweight prompt row for capture-time lookups. Hydrating a full PromptDto
+ * requires loadSessionPrompts, which rebuilds every prompt's timeline; doing
+ * that per captured event saturates the main thread on large sessions.
+ */
+export interface PromptRef {
+  id: string;
+  sessionId: string;
+  externalPromptId: string | null;
+  responseText: string | null;
+  responseStartedAt: string | null;
+  status: PromptStatus;
+}
+
+function toRef(row: PromptRow): PromptRef {
+  return {
+    id: row.id,
+    sessionId: row.session_id,
+    externalPromptId: row.external_prompt_id,
+    responseText: row.response_text,
+    responseStartedAt: row.response_started_at,
+    status: row.status as PromptStatus,
+  };
+}
+
 const PROMPT_COLUMNS = `id, session_id, external_prompt_id, prompt_text, response_text,
   sequence_number, status, sent_at, response_started_at, completed_at, tool_event_count,
   capture_source, capture_completeness`;
 
 export class PromptsRepository {
   private readonly rowStatement: SqliteStatement<[string], PromptRow>;
+  private readonly externalStatement: SqliteStatement<[string, string], PromptRow>;
 
   constructor(private readonly db: SqliteDatabase) {
     this.rowStatement = db.prepare(
       `SELECT ${PROMPT_COLUMNS} FROM prompts WHERE id = ?`,
+    );
+    this.externalStatement = db.prepare(
+      `SELECT ${PROMPT_COLUMNS} FROM prompts
+       WHERE session_id = ? AND external_prompt_id = ?`,
     );
   }
 
@@ -44,15 +74,20 @@ export class PromptsRepository {
     return loadSessionPrompts(this.db, row.session_id).find((prompt) => prompt.id === id) ?? null;
   }
 
+  getRefById(id: string): PromptRef | null {
+    const row = this.rowStatement.get(id);
+    return row ? toRef(row) : null;
+  }
+
   findByExternal(sessionId: string, externalPromptId: string): PromptDto | null {
-    const row = this.db
-      .prepare<[string, string], PromptRow>(
-        `SELECT ${PROMPT_COLUMNS} FROM prompts
-         WHERE session_id = ? AND external_prompt_id = ?`,
-      )
-      .get(sessionId, externalPromptId);
+    const row = this.externalStatement.get(sessionId, externalPromptId);
     if (!row) return null;
     return this.getById(row.id);
+  }
+
+  findRefByExternal(sessionId: string, externalPromptId: string): PromptRef | null {
+    const row = this.externalStatement.get(sessionId, externalPromptId);
+    return row ? toRef(row) : null;
   }
 
   nextSequence(sessionId: string): number {
@@ -65,6 +100,15 @@ export class PromptsRepository {
   }
 
   create(input: NewPrompt): PromptDto {
+    return this.requireById(this.insertRow(input));
+  }
+
+  createRef(input: NewPrompt): PromptRef {
+    const id = this.insertRow(input);
+    return toRef(this.rowStatement.get(id) as PromptRow);
+  }
+
+  private insertRow(input: NewPrompt): string {
     const id = newId();
     this.db
       .prepare(
@@ -89,12 +133,26 @@ export class PromptsRepository {
         input.captureSource ?? 'none',
         input.captureCompleteness ?? 'unknown',
       );
-    return this.requireById(id);
+    return id;
   }
 
   update(id: string, changes: UpdatePrompt): PromptDto | null {
-    if (!this.rowStatement.get(id)) {
+    if (!this.applyUpdate(id, changes)) {
       return null;
+    }
+    return this.getById(id);
+  }
+
+  updateRef(id: string, changes: UpdatePrompt): PromptRef | null {
+    if (!this.applyUpdate(id, changes)) {
+      return null;
+    }
+    return this.getRefById(id);
+  }
+
+  private applyUpdate(id: string, changes: UpdatePrompt): boolean {
+    if (!this.rowStatement.get(id)) {
+      return false;
     }
     const assignments: string[] = [];
     const params: unknown[] = [];
@@ -130,7 +188,7 @@ export class PromptsRepository {
       params.push(id);
       this.db.prepare(`UPDATE prompts SET ${assignments.join(', ')} WHERE id = ?`).run(...params);
     }
-    return this.getById(id);
+    return true;
   }
 
   incrementToolEvents(id: string): void {

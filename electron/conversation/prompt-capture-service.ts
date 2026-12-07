@@ -1,10 +1,10 @@
 import { createHash } from 'node:crypto';
-import type { PromptDto } from '../channels';
+import type { PromptRef } from '../db/repositories/prompts';
 import type { DatabaseService } from '../db/database';
 import type { NormalizedConversationEvent } from './types';
 
 export interface CapturedPrompt {
-  prompt: PromptDto;
+  prompt: PromptRef;
   created: boolean;
 }
 
@@ -22,9 +22,9 @@ export function promptKeyForEvent(
 export class PromptCaptureService {
   constructor(private readonly db: DatabaseService) {}
 
-  find(sessionId: string, promptExternalId: string | null | undefined): PromptDto | null {
+  find(sessionId: string, promptExternalId: string | null | undefined): PromptRef | null {
     if (!promptExternalId) return null;
-    return this.db.prompts.findByExternal(sessionId, promptExternalId);
+    return this.db.prompts.findRefByExternal(sessionId, promptExternalId);
   }
 
   findOrCreate(
@@ -35,11 +35,11 @@ export class PromptCaptureService {
       return null;
     }
     const externalPromptId = promptKeyForEvent(sessionId, event);
-    const existing = this.db.prompts.findByExternal(sessionId, externalPromptId);
+    const existing = this.db.prompts.findRefByExternal(sessionId, externalPromptId);
     if (existing) {
       return { prompt: existing, created: false };
     }
-    const prompt = this.db.prompts.create({
+    const prompt = this.db.prompts.createRef({
       sessionId,
       externalPromptId,
       sequenceNumber: this.db.prompts.nextSequence(sessionId),

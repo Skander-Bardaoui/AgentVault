@@ -104,7 +104,7 @@ const browserBackgroundStatus: BackgroundStatusDto = {
 
 const browserUpdateState: UpdateStateDto = {
   status: 'disabled',
-  currentVersion: '1.6.15',
+  currentVersion: '1.6.16',
   latestVersion: null,
   releaseName: null,
   releaseNotes: null,
@@ -130,7 +130,7 @@ const unavailable = <T>(): Promise<IpcResult<T>> => Promise.resolve(disconnected
 const fallbackApi: AgentVaultApi = {
   getAppInfo: async () => ({
     name: 'AgentVault',
-    version: '1.6.15',
+    version: '1.6.16',
     platform: 'win32',
     arch: 'x64',
   }),
