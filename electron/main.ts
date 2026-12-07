@@ -7,6 +7,7 @@ import {
   session,
   shell,
 } from 'electron';
+import { autoUpdater } from 'electron-updater';
 import fs from 'node:fs';
 import path from 'node:path';
 import { pathToFileURL } from 'node:url';
@@ -33,6 +34,7 @@ import {
   loadBackgroundSettings,
   type LoginItemAdapter,
 } from './background';
+import { UpdateService } from './updater';
 
 // Packaged builds must never honor the dev-server override from the environment.
 const devServerUrl = app.isPackaged ? undefined : process.env.VITE_DEV_SERVER_URL;
@@ -71,6 +73,7 @@ let healthService: MonitoringHealthService | null = null;
 let trayService: SystemTrayService | null = null;
 let lifecycle: ApplicationLifecycleService | null = null;
 let startupService: WindowsStartupService | null = null;
+let updateService: UpdateService | null = null;
 let cleanedUp = false;
 // Set as soon as a quit begins so late `second-instance` launches can never
 // resurrect a window on a process whose database is already closed.
@@ -384,6 +387,40 @@ if (!hasSingleInstanceLock) {
       },
     });
 
+    // Portable builds run from an extracted temp folder and cannot replace
+    // themselves; they advertise the new version but require a manual download.
+    const portableBuild = Boolean(process.env.PORTABLE_EXECUTABLE_DIR);
+    const updates = new UpdateService({
+      updater: autoUpdater,
+      currentVersion: app.getVersion(),
+      enabled: app.isPackaged && !portableBuild,
+      disabledReason: !app.isPackaged
+        ? 'Update checks run only in installed builds.'
+        : portableBuild
+          ? 'The portable build cannot update itself. Download the new version from the releases page.'
+          : null,
+      isAutoCheckEnabled: () =>
+        db.settings.get('update_auto_check') !== 'false',
+      onLog: (message) => console.log(`[updates] ${message}`),
+      onStateChanged: (state) => {
+        if (mainWindow && !mainWindow.isDestroyed()) {
+          mainWindow.webContents.send(IPC_CHANNELS.updateStateChanged, state);
+        }
+      },
+      onUpdateDownloaded: (state) => {
+        notificationService.notify({
+          type: 'update_ready',
+          title: 'AgentVault update ready',
+          body: `Version ${state.latestVersion ?? 'new'} will install the next time you restart.`,
+          dedupeKey: `update:${state.latestVersion ?? 'unknown'}`,
+          onClick: () => openMainWindow('/settings'),
+        });
+        trayService?.refresh();
+      },
+    });
+    updateService = updates;
+    updates.initialize();
+
     const codeHealth = new MonitoringHealthService(
       db,
       manager,
@@ -455,6 +492,7 @@ if (!hasSingleInstanceLock) {
       codeAnalysisService,
       { manager, health: codeHealth, startup },
       backupDirectory(),
+      updates,
     );
 
     if (!startHidden || !trayAvailable) {
@@ -559,6 +597,7 @@ if (!hasSingleInstanceLock) {
     const activeHealth = healthService;
     const activeTray = trayService;
     const activeLifecycle = lifecycle;
+    const activeUpdates = updateService;
     monitoring = null;
     detection = null;
     conversation = null;
@@ -569,6 +608,7 @@ if (!hasSingleInstanceLock) {
     trayService = null;
     lifecycle = null;
     startupService = null;
+    updateService = null;
     const finish = (): void => {
       clearTimeout(forceExit);
       try {
@@ -581,6 +621,7 @@ if (!hasSingleInstanceLock) {
       app.quit();
     };
     try {
+      activeUpdates?.dispose();
       activeHealth?.dispose();
       activeTray?.destroy();
       activeLifecycle?.dispose();

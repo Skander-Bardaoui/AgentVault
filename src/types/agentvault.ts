@@ -81,6 +81,7 @@ import type {
   PromptTimelineEventDto,
   SnapshotContentDto,
   SymbolAttributionSource,
+  UpdateStateDto,
   WindowsStartupStatusDto,
 } from '../../electron/channels';
 
@@ -167,6 +168,7 @@ export type {
   PromptTimelineEventDto,
   SnapshotContentDto,
   SymbolAttributionSource,
+  UpdateStateDto,
   WindowsStartupStatusDto,
 };
 
@@ -213,6 +215,13 @@ export interface ConversationApi {
   installOpenCodePlugin: () => Promise<IpcResult<OpenCodePluginInstallResultDto>>;
 }
 
+export interface UpdatesApi {
+  getState: () => Promise<IpcResult<UpdateStateDto>>;
+  check: () => Promise<IpcResult<UpdateStateDto>>;
+  install: () => Promise<IpcResult<UpdateStateDto>>;
+  onState: (listener: (state: UpdateStateDto) => void) => () => void;
+}
+
 export interface AgentVaultApi {
   getAppInfo: () => Promise<AppInfo>;
   getWatcherStatus: () => Promise<WatcherStatus>;
@@ -220,6 +229,7 @@ export interface AgentVaultApi {
   monitoring: MonitoringApi;
   agents: AgentsApi;
   conversation: ConversationApi;
+  updates: UpdatesApi;
   db: {
     initialize: () => Promise<IpcResult<DatabaseInfoDto>>;
     getInfo: () => Promise<IpcResult<DatabaseInfoDto>>;

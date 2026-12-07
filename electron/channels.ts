@@ -52,6 +52,10 @@ export const IPC_CHANNELS = {
   dbListBackups: 'db:list-backups',
   dbRestoreBackup: 'db:restore-backup',
   dbCheckIntegrity: 'db:check-integrity',
+  updateGetState: 'update:get-state',
+  updateCheck: 'update:check',
+  updateInstall: 'update:install',
+  updateStateChanged: 'update:state-changed',
 } as const;
 
 export type IpcChannel = (typeof IPC_CHANNELS)[keyof typeof IPC_CHANNELS];
@@ -61,6 +65,31 @@ export interface AppInfo {
   version: string;
   platform: NodeJS.Platform;
   arch: string;
+}
+
+export type UpdateStatus =
+  | 'disabled'
+  | 'idle'
+  | 'checking'
+  | 'available'
+  | 'downloading'
+  | 'downloaded'
+  | 'not-available'
+  | 'error';
+
+export interface UpdateStateDto {
+  status: UpdateStatus;
+  currentVersion: string;
+  latestVersion: string | null;
+  releaseName: string | null;
+  releaseNotes: string | null;
+  releaseDate: string | null;
+  progressPercent: number | null;
+  checkedAt: string | null;
+  error: string | null;
+  canCheck: boolean;
+  canInstall: boolean;
+  disabledReason: string | null;
 }
 
 export interface MonitoredDirectoryDto {

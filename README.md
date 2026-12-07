@@ -18,7 +18,7 @@
 </p>
 
 <p align="center">
-  <a href="https://github.com/Skander-Bardaoui/AgentVault/releases/download/v1.6.13/AgentVault-Setup-1.6.13-x64.exe"><b>Download for Windows</b></a>
+  <a href="https://github.com/Skander-Bardaoui/AgentVault/releases/download/v1.6.14/AgentVault-Setup-1.6.14-x64.exe"><b>Download for Windows</b></a>
   &nbsp;·&nbsp;
   <a href="#build-from-source">Build from source</a>
   &nbsp;·&nbsp;
@@ -78,13 +78,14 @@ Open any session to replay its prompt timeline, see the files each prompt change
 - **Recursive monitoring.** Watch chosen folders; session project folders are picked up automatically, with exclusions when you need them.
 - **Nested-project aware.** Projects are resolved from session metadata, so a nested repository stays its own project and a marker-less monitored folder owns its sessions.
 - **Function-level insight.** Tree-sitter (WASM) analysis turns file diffs into added, modified, and deleted symbols.
-- **Built for daily use.** System tray, optional launch at startup, background monitoring, backups, restore, and one-click pause.
+- **Built for daily use.** System tray, optional launch at startup, background monitoring, backups, restore, one-click pause, and automatic updates.
+- **Stays current.** Installed builds check GitHub Releases in the background, download new versions, and offer a one-click restart to update.
 - **Reopen the past.** Date filters are based on latest activity, so long-running sessions stay visible in "Last 24h".
 
 ## Download & install
 
 1. Open the [latest release](https://github.com/Skander-Bardaoui/AgentVault/releases/latest).
-2. Download [**AgentVault-Setup-1.6.13-x64.exe**](https://github.com/Skander-Bardaoui/AgentVault/releases/download/v1.6.13/AgentVault-Setup-1.6.13-x64.exe).
+2. Download [**AgentVault-Setup-1.6.14-x64.exe**](https://github.com/Skander-Bardaoui/AgentVault/releases/download/v1.6.14/AgentVault-Setup-1.6.14-x64.exe).
 3. Run the installer and choose:
    - **Just for me** (per-user install, no administrator rights needed)
    - an installation folder (default is under your local AppData)
@@ -99,7 +100,7 @@ The installer is currently unsigned, so Windows SmartScreen may show a warning. 
 
 ### Portable version
 
-Prefer no installation? Download [**AgentVault-Portable-1.6.13-x64.exe**](https://github.com/Skander-Bardaoui/AgentVault/releases/download/v1.6.13/AgentVault-Portable-1.6.13-x64.exe) from the same release and run it directly. It extracts to a temporary folder at startup. Your database and settings still live in `%APPDATA%\agentvault`, so data is shared with the installed version.
+Prefer no installation? Download [**AgentVault-Portable-1.6.14-x64.exe**](https://github.com/Skander-Bardaoui/AgentVault/releases/download/v1.6.14/AgentVault-Portable-1.6.14-x64.exe) from the same release and run it directly. It extracts to a temporary folder at startup. Your database and settings still live in `%APPDATA%\agentvault`, so data is shared with the installed version.
 
 ### Uninstalling
 
@@ -126,6 +127,10 @@ AgentVault detects popular local AI coding tools — Claude Code, Qoder, Cursor,
 | Logs | `%APPDATA%\agentvault\logs\main.log` |
 
 AgentVault does not upload prompts, responses, file contents, or usage data. Manual file changes are never labeled as AI-generated; attribution always exposes confidence and evidence. Monitoring can be paused at any time from the app or the tray.
+
+### Automatic updates
+
+Installed builds check the public GitHub Releases feed in the background (shortly after launch, then every few hours) and download new versions automatically — the only network requests the app makes. Update checks send no prompts, file contents, usage data, or identifiers; they only request the release metadata file. Automatic checks can be turned off in **Settings → Application Updates**, and the portable build never self-updates — download the new portable from the releases page instead.
 
 ## Build from source
 

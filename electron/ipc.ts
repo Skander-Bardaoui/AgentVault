@@ -6,6 +6,7 @@ import {
   type AppInfo,
   type BackgroundStatusDto,
   type IpcResult,
+  type UpdateStateDto,
   type WatcherStatus,
 } from './channels';
 import type { DatabaseService } from './db/database';
@@ -50,6 +51,7 @@ import { isCodeAnalysisSettingKey } from './codeintel/settings';
 import type { BackgroundMonitoringManager } from './background/background-monitoring-manager';
 import type { MonitoringHealthService } from './background/monitoring-health-service';
 import type { WindowsStartupService } from './background/windows-startup-service';
+import type { UpdateService } from './updater';
 
 export interface BackgroundIpcServices {
   manager: BackgroundMonitoringManager;
@@ -86,6 +88,7 @@ export function registerIpcHandlers(
   codeAnalysis?: CodeAnalysisService,
   background?: BackgroundIpcServices,
   backupDirectory?: string,
+  updates?: UpdateService,
 ): void {
   const handle = <TInput, TOutput>(
     channel: string,
@@ -354,4 +357,27 @@ export function registerIpcHandlers(
     correlation.reloadConfiguration();
     return result;
   });
+
+  const requireUpdates = (): UpdateService => {
+    if (!updates) {
+      throw new AppError('INTERNAL', 'Update service is not available.');
+    }
+    return updates;
+  };
+
+  handle<Record<string, never>, UpdateStateDto>(
+    IPC_CHANNELS.updateGetState,
+    () => ({}),
+    () => requireUpdates().getState(),
+  );
+  handle<Record<string, never>, UpdateStateDto>(
+    IPC_CHANNELS.updateCheck,
+    () => ({}),
+    () => requireUpdates().checkNow(),
+  );
+  handle<Record<string, never>, UpdateStateDto>(
+    IPC_CHANNELS.updateInstall,
+    () => ({}),
+    () => requireUpdates().installNow(),
+  );
 }

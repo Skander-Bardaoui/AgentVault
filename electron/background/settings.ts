@@ -12,6 +12,7 @@ export const BACKGROUND_SETTING_KEYS = {
   notificationsNewSession: 'notifications_new_session',
   notificationsSessionCompleted: 'notifications_session_completed',
   notificationsMonitoringHealth: 'notifications_monitoring_health',
+  notificationsUpdateReady: 'notifications_update_ready',
   startupWithWindows: 'startup_with_windows',
 } as const;
 
@@ -19,7 +20,8 @@ export type BackgroundNotificationType =
   | 'agent_detected'
   | 'new_session'
   | 'session_completed'
-  | 'monitoring_health';
+  | 'monitoring_health'
+  | 'update_ready';
 
 export type PauseReason = 'manual' | 'auto-start';
 
@@ -29,6 +31,7 @@ export interface BackgroundNotificationPreferences {
   newSession: boolean;
   sessionCompleted: boolean;
   monitoringHealth: boolean;
+  updateReady: boolean;
 }
 
 export interface BackgroundSettings {
@@ -74,6 +77,10 @@ export function loadBackgroundSettings(db: DatabaseService): BackgroundSettings 
         settings[BACKGROUND_SETTING_KEYS.notificationsMonitoringHealth],
         true,
       ),
+      updateReady: isTruthy(
+        settings[BACKGROUND_SETTING_KEYS.notificationsUpdateReady],
+        true,
+      ),
     },
   };
 }
@@ -96,5 +103,7 @@ export function notificationEnabled(
       return preferences.sessionCompleted;
     case 'monitoring_health':
       return preferences.monitoringHealth;
+    case 'update_ready':
+      return preferences.updateReady;
   }
 }

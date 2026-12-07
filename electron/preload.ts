@@ -34,6 +34,7 @@ import {
   type SessionDetailsDto,
   type SessionDto,
   type SettingsSnapshotDto,
+  type UpdateStateDto,
   type WatcherStatus,
   type WindowsStartupStatusDto,
 } from './channels';
@@ -180,6 +181,22 @@ const background = Object.freeze({
   },
 });
 
+const updates = Object.freeze({
+  getState: (): Promise<IpcResult<UpdateStateDto>> =>
+    invoke<UpdateStateDto>(IPC_CHANNELS.updateGetState, {}),
+  check: (): Promise<IpcResult<UpdateStateDto>> =>
+    invoke<UpdateStateDto>(IPC_CHANNELS.updateCheck, {}),
+  install: (): Promise<IpcResult<UpdateStateDto>> =>
+    invoke<UpdateStateDto>(IPC_CHANNELS.updateInstall, {}),
+  onState: (listener: (state: UpdateStateDto) => void): (() => void) => {
+    const handler = (_event: unknown, state: UpdateStateDto): void => {
+      listener(state);
+    };
+    ipcRenderer.on(IPC_CHANNELS.updateStateChanged, handler);
+    return () => ipcRenderer.removeListener(IPC_CHANNELS.updateStateChanged, handler);
+  },
+});
+
 const api = Object.freeze({
   getAppInfo: (): Promise<AppInfo> => ipcRenderer.invoke(IPC_CHANNELS.appGetInfo),
   getWatcherStatus: (): Promise<WatcherStatus> =>
@@ -189,6 +206,7 @@ const api = Object.freeze({
   agents,
   conversation,
   db,
+  updates,
 });
 
 export type AgentVaultApi = typeof api;

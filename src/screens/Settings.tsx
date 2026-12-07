@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { useLocation } from 'react-router-dom';
-import { FolderPlus, Pause, Play, Trash2 } from 'lucide-react';
+import { ArrowDownToLine, FolderPlus, Pause, Play, RefreshCw, Trash2 } from 'lucide-react';
 import { TopBar } from '@/components/layout/TopBar';
 import { Badge } from '@/components/ui/Badge';
 import { Button } from '@/components/ui/Button';
@@ -13,6 +13,8 @@ import { useBackgroundHealth } from '@/lib/useBackgroundHealth';
 import { useBackgroundStatus } from '@/lib/useBackgroundStatus';
 import { useConversationStatus } from '@/lib/useConversationStatus';
 import { useMonitoringStatus } from '@/lib/useMonitoringStatus';
+import { useUpdateState } from '@/lib/useUpdateState';
+import type { UpdateStateDto } from '@/types/agentvault';
 import {
   conversationCaptureStatusLabel,
   conversationCaptureStatusTone,
@@ -44,6 +46,8 @@ const settingsKeys = {
   notificationsNewSession: 'notifications_new_session',
   notificationsSessionCompleted: 'notifications_session_completed',
   notificationsMonitoringHealth: 'notifications_monitoring_health',
+  notificationsUpdateReady: 'notifications_update_ready',
+  autoUpdateCheck: 'update_auto_check',
   monitoringEnabled: 'monitoring_enabled',
   redact: 'redact_secrets',
   excludedDirectories: 'monitoring_excluded_directories',
@@ -82,6 +86,68 @@ function healthStateTone(
   }
 }
 
+function updateTone(
+  status: UpdateStateDto['status'] | undefined,
+): 'success' | 'warning' | 'error' | 'neutral' {
+  switch (status) {
+    case 'downloaded':
+    case 'not-available':
+      return 'success';
+    case 'available':
+    case 'downloading':
+      return 'warning';
+    case 'error':
+      return 'error';
+    default:
+      return 'neutral';
+  }
+}
+
+function updateLabel(status: UpdateStateDto['status'] | undefined): string {
+  switch (status) {
+    case 'downloaded':
+      return 'Ready to install';
+    case 'not-available':
+      return 'Up to date';
+    case 'available':
+      return 'Update available';
+    case 'downloading':
+      return 'Downloading';
+    case 'checking':
+      return 'Checking';
+    case 'error':
+      return 'Check failed';
+    case 'disabled':
+      return 'Not available';
+    default:
+      return 'Idle';
+  }
+}
+
+function updateDetail(state: UpdateStateDto | null): string {
+  if (!state) return 'Loading update status…';
+  switch (state.status) {
+    case 'disabled':
+      return state.disabledReason ?? 'Automatic updates are not available in this build.';
+    case 'checking':
+      return 'Contacting GitHub Releases…';
+    case 'available':
+      return `Version ${state.latestVersion} is being downloaded in the background.`;
+    case 'downloading':
+      return `Downloading version ${state.latestVersion ?? ''}…`;
+    case 'downloaded':
+      return `Version ${state.latestVersion ?? ''} is ready. Restart to install it now, or it will install when you quit AgentVault.`;
+    case 'not-available':
+      return state.checkedAt
+        ? `You are running the latest version. Last checked ${formatClock(state.checkedAt)}.`
+        : 'You are running the latest version.';
+    case 'error':
+      return state.error ?? 'The update check failed.';
+    default:
+      return 'AgentVault checks for new versions after launch and every 6 hours.';
+  }
+}
+
 export function Settings() {
   const { hash } = useLocation();
   const settingsResult = useAsync(() => unwrap(db.getSettings()), []);
@@ -91,6 +157,13 @@ export function Settings() {
   const conversationResult = useConversationStatus(5000);
   const backgroundResult = useBackgroundStatus(5000);
   const healthResult = useBackgroundHealth(10000);
+  const {
+    state: updateState,
+    error: updateError,
+    busy: updateBusy,
+    check: checkForUpdates,
+    install: installUpdate,
+  } = useUpdateState();
 
   const [startupWithWindows, setStartupWithWindows] = useState(false);
   const [minimizeToTray, setMinimizeToTray] = useState(true);
@@ -101,6 +174,8 @@ export function Settings() {
   const [notifyNewSession, setNotifyNewSession] = useState(true);
   const [notifySessionCompleted, setNotifySessionCompleted] = useState(true);
   const [notifyMonitoringHealth, setNotifyMonitoringHealth] = useState(true);
+  const [notifyUpdateReady, setNotifyUpdateReady] = useState(true);
+  const [autoUpdateCheck, setAutoUpdateCheck] = useState(true);
   const [monitoringEnabled, setMonitoringEnabled] = useState(true);
   const [redactSecrets, setRedactSecrets] = useState(true);
   const [exclusions, setExclusions] = useState('');
@@ -208,6 +283,8 @@ export function Settings() {
       setNotifyMonitoringHealth(
         values[settingsKeys.notificationsMonitoringHealth] !== 'false',
       );
+      setNotifyUpdateReady(values[settingsKeys.notificationsUpdateReady] !== 'false');
+      setAutoUpdateCheck(values[settingsKeys.autoUpdateCheck] !== 'false');
       setMonitoringEnabled(values[settingsKeys.monitoringEnabled] !== 'false');
       setRedactSecrets(values[settingsKeys.redact] !== 'false');
       setExclusions(settingsResult.data.exclusions.join('\n'));
@@ -672,6 +749,94 @@ export function Settings() {
             </Panel>
           </section>
 
+          <section aria-label="Application updates">
+            <Panel className="divide-y divide-outline-variant">
+              <div className="flex flex-wrap items-center justify-between gap-3 bg-surface-container-low px-5 py-3.5">
+                <div className="flex items-center gap-2.5">
+                  <h2 className="font-title text-title-md text-on-surface">
+                    Application Updates
+                  </h2>
+                  <Badge tone={updateTone(updateState?.status)} dot={updateState?.status === 'downloaded'}>
+                    {updateLabel(updateState?.status)}
+                  </Badge>
+                </div>
+                <span className="font-mono text-mono-sm tabular-nums text-on-surface-variant">
+                  v{updateState?.currentVersion ?? '…'}
+                </span>
+              </div>
+
+              <ToggleRow
+                id="auto-update-check"
+                title="Check for updates automatically"
+                description="Checks GitHub Releases after launch and every 6 hours, then downloads new versions in the background."
+                checked={autoUpdateCheck}
+                disabled={updateState?.status === 'disabled'}
+                onChange={(next) =>
+                  void persistToggle(settingsKeys.autoUpdateCheck, next, setAutoUpdateCheck)
+                }
+              />
+
+              <div className="flex flex-col gap-3 px-5 py-4">
+                <div className="flex flex-wrap items-center justify-between gap-3">
+                  <div className="flex min-w-0 flex-col gap-0.5">
+                    <span className="font-label text-label-lg text-on-surface">
+                      {updateState?.status === 'downloaded'
+                        ? `Version ${updateState.latestVersion ?? ''} ready`
+                        : updateState?.status === 'available' || updateState?.status === 'downloading'
+                          ? `Version ${updateState.latestVersion ?? ''}`
+                          : 'AgentVault updates'}
+                    </span>
+                    <span className="font-body text-body-sm text-on-surface-variant">
+                      {updateDetail(updateState)}
+                    </span>
+                  </div>
+                  <div className="flex items-center gap-2.5">
+                    <Button
+                      icon={<RefreshCw className="h-3.5 w-3.5" />}
+                      disabled={!updateState?.canCheck || updateBusy}
+                      onClick={() => void checkForUpdates()}
+                    >
+                      Check Now
+                    </Button>
+                    {updateState?.canInstall ? (
+                      <Button
+                        variant="primary"
+                        icon={<ArrowDownToLine className="h-3.5 w-3.5" />}
+                        disabled={updateBusy}
+                        onClick={() => void installUpdate()}
+                      >
+                        Restart to Update
+                      </Button>
+                    ) : null}
+                  </div>
+                </div>
+
+                {updateState?.status === 'downloading' || updateState?.status === 'downloaded' ? (
+                  <div className="flex items-center gap-3">
+                    <div className="h-1.5 flex-1 overflow-hidden rounded-full bg-surface-container-lowest">
+                      <div
+                        className="h-full rounded-full bg-primary transition-all duration-state-change"
+                        style={{ width: `${updateState.progressPercent ?? 0}%` }}
+                      />
+                    </div>
+                    <span className="font-mono text-mono-sm tabular-nums text-on-surface-variant">
+                      {updateState.progressPercent ?? 0}%
+                    </span>
+                  </div>
+                ) : null}
+
+                {updateError ? (
+                  <span className="font-body text-body-sm text-error">{updateError}</span>
+                ) : null}
+
+                <span className="font-body text-body-sm text-on-surface-variant">
+                  Update checks contact GitHub Releases only. Prompts, file contents and usage data
+                  are never sent.
+                </span>
+              </div>
+            </Panel>
+          </section>
+
           <section aria-label="Background monitoring health and notifications">
             <Panel className="divide-y divide-outline-variant">
               <div className="flex flex-wrap items-center justify-between gap-3 bg-surface-container-low px-5 py-3.5">
@@ -832,6 +997,21 @@ export function Settings() {
                     settingsKeys.notificationsMonitoringHealth,
                     next,
                     setNotifyMonitoringHealth,
+                  )
+                }
+              />
+
+              <ToggleRow
+                id="notify-update-ready"
+                title="Notify when an update is ready"
+                description="Shows a notice after a new version downloads; it installs when you restart."
+                checked={notifyUpdateReady}
+                disabled={!notificationsEnabled}
+                onChange={(next) =>
+                  void persistBackgroundToggle(
+                    settingsKeys.notificationsUpdateReady,
+                    next,
+                    setNotifyUpdateReady,
                   )
                 }
               />

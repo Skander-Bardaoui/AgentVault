@@ -9,6 +9,7 @@ import type {
   IpcResult,
   MonitoringStatusDto,
   SettingsSnapshotDto,
+  UpdateStateDto,
 } from '@/types/agentvault';
 
 const emptyDashboard: DashboardStatsDto = {
@@ -101,6 +102,21 @@ const browserBackgroundStatus: BackgroundStatusDto = {
   startup: { supported: false, enabled: false, preferred: false, error: null },
 };
 
+const browserUpdateState: UpdateStateDto = {
+  status: 'disabled',
+  currentVersion: '1.6.14',
+  latestVersion: null,
+  releaseName: null,
+  releaseNotes: null,
+  releaseDate: null,
+  progressPercent: null,
+  checkedAt: null,
+  error: null,
+  canCheck: false,
+  canInstall: false,
+  disabledReason: 'Updates are only available in the desktop app.',
+};
+
 const disconnected = (): IpcResult<never> => ({
   ok: false,
   error: {
@@ -114,7 +130,7 @@ const unavailable = <T>(): Promise<IpcResult<T>> => Promise.resolve(disconnected
 const fallbackApi: AgentVaultApi = {
   getAppInfo: async () => ({
     name: 'AgentVault',
-    version: '1.6.13',
+    version: '1.6.14',
     platform: 'win32',
     arch: 'x64',
   }),
@@ -155,6 +171,12 @@ const fallbackApi: AgentVaultApi = {
     refresh: () => unavailable(),
     setIncludeHistory: () => unavailable(),
     installOpenCodePlugin: () => unavailable(),
+  },
+  updates: {
+    getState: async () => ({ ok: true, data: browserUpdateState }),
+    check: () => unavailable(),
+    install: () => unavailable(),
+    onState: () => () => undefined,
   },
   db: {
     initialize: () => unavailable(),
@@ -223,3 +245,4 @@ export const db = agentvault.db;
 export const agents = agentvault.agents;
 export const conversation = agentvault.conversation;
 export const background = agentvault.background;
+export const updates = agentvault.updates;

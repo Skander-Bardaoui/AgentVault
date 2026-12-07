@@ -1,6 +1,6 @@
 {
   "name": "agentvault",
-  "version": "1.6.13",
+  "version": "1.6.14",
   "description": "Local-first Windows desktop monitor for AI coding agents",
   "private": true,
   "main": "dist-electron/main.js",
@@ -12,8 +12,8 @@
     "build:electron": "tsc -p electron/tsconfig.json && esbuild electron/preload.ts --bundle --platform=node --format=cjs --external:electron --outfile=dist-electron/preload.js",
     "build:renderer": "vite build",
     "build": "npm run build:electron && npm run build:renderer",
-    "build:tests": "esbuild tests/db.test.ts tests/monitoring.test.ts tests/agents.test.ts tests/conversation.test.ts tests/correlation.test.ts tests/codeintel.test.ts tests/background.test.ts tests/reliability.test.ts --bundle --platform=node --format=cjs --external:better-sqlite3 --external:chokidar --external:web-tree-sitter --external:tree-sitter-wasms --outdir=dist-tests --out-extension:.js=.cjs",
-    "test": "npm run build:tests && npm run test:db && npm run test:monitoring && npm run test:agents && npm run test:conversation && npm run test:correlation && npm run test:codeintel && npm run test:background && npm run test:reliability",
+    "build:tests": "esbuild tests/db.test.ts tests/monitoring.test.ts tests/agents.test.ts tests/conversation.test.ts tests/correlation.test.ts tests/codeintel.test.ts tests/background.test.ts tests/reliability.test.ts tests/updater.test.ts --bundle --platform=node --format=cjs --external:better-sqlite3 --external:chokidar --external:web-tree-sitter --external:tree-sitter-wasms --outdir=dist-tests --out-extension:.js=.cjs",
+    "test": "npm run build:tests && npm run test:db && npm run test:monitoring && npm run test:agents && npm run test:conversation && npm run test:correlation && npm run test:codeintel && npm run test:background && npm run test:reliability && npm run test:updater",
     "test:db": "cross-env ELECTRON_RUN_AS_NODE=1 electron dist-tests/db.test.cjs",
     "test:monitoring": "cross-env ELECTRON_RUN_AS_NODE=1 electron dist-tests/monitoring.test.cjs",
     "test:agents": "cross-env ELECTRON_RUN_AS_NODE=1 electron dist-tests/agents.test.cjs",
@@ -22,18 +22,20 @@
     "rebuild:native": "node scripts/rebuild-native.cjs",
     "start": "npm run build && electron .",
     "clean": "node scripts/clean.cjs",
-    "dist:win": "npm run build && electron-builder --win --x64",
-    "dist:win:portable": "npm run build && electron-builder --win portable --x64",
+    "dist:win": "npm run build && electron-builder --win --x64 --publish never",
+    "dist:win:portable": "npm run build && electron-builder --win portable --x64 --publish never",
     "dist:win:clean": "npm run clean && npm run rebuild:native && npm run dist:win",
     "install:app": "npm ci && npm run rebuild:native && npm run dist:win && node scripts/install-built.cjs",
     "typecheck": "tsc -p tsconfig.json --noEmit && tsc -p electron/tsconfig.json --noEmit",
     "test:codeintel": "cross-env ELECTRON_RUN_AS_NODE=1 electron dist-tests/codeintel.test.cjs",
     "test:background": "cross-env ELECTRON_RUN_AS_NODE=1 electron dist-tests/background.test.cjs",
-    "test:reliability": "cross-env ELECTRON_RUN_AS_NODE=1 electron dist-tests/reliability.test.cjs"
+    "test:reliability": "cross-env ELECTRON_RUN_AS_NODE=1 electron dist-tests/reliability.test.cjs",
+    "test:updater": "cross-env ELECTRON_RUN_AS_NODE=1 electron dist-tests/updater.test.cjs"
   },
   "dependencies": {
     "better-sqlite3": "^12.11.1",
     "chokidar": "^3.6.0",
+    "electron-updater": "^6.8.11",
     "lucide-react": "^0.468.0",
     "react": "^18.3.1",
     "react-dom": "^18.3.1",
@@ -88,6 +90,13 @@
       "dist-electron/**"
     ],
     "npmRebuild": false,
+    "publish": [
+      {
+        "provider": "github",
+        "owner": "Skander-Bardaoui",
+        "repo": "AgentVault"
+      }
+    ],
     "win": {
       "icon": "build/icon.png",
       "executableName": "AgentVault",
