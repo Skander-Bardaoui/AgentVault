@@ -450,6 +450,10 @@ describe('Phase 6 prompt-to-file correlation', () => {
     assert.equal(details.before?.source, 'git_head');
     assert.equal(details.after?.source, 'filesystem');
     assert.ok((details.diff ?? '').includes('+export const v = 2;'));
+    assert.equal(details.git?.lastCommit?.subject, 'initial');
+    assert.equal(details.git?.lastCommit?.author, 'Test');
+    assert.match(details.git?.lastCommit?.shortHash ?? '', /^[0-9a-f]{7,}$/);
+    assert.equal(details.git?.lastCommit?.hash.length, 40);
   });
 
   it('exposes execution duration and formal files on prompt DTOs', () => {

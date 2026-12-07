@@ -627,6 +627,14 @@ export interface SnapshotContentDto {
   truncated: boolean;
 }
 
+export interface GitCommitEvidenceDto {
+  hash: string;
+  shortHash: string;
+  subject: string;
+  author: string;
+  committedAt: string;
+}
+
 export interface GitEvidenceDto {
   repositoryRoot: string;
   relativePath: string;
@@ -634,6 +642,7 @@ export interface GitEvidenceDto {
   status: 'clean' | 'modified' | 'staged' | 'untracked' | 'deleted' | 'unknown';
   headContentAvailable: boolean;
   diff: string | null;
+  lastCommit: GitCommitEvidenceDto | null;
   note: string;
 }
 

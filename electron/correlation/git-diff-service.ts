@@ -2,7 +2,7 @@ import { createHash } from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
 import { spawnSync } from 'node:child_process';
-import type { GitEvidenceDto } from '../channels';
+import type { GitCommitEvidenceDto, GitEvidenceDto } from '../channels';
 import { canonicalPath, isDriveRoot, pathKey } from '../monitoring/paths';
 
 const GIT_TIMEOUT_MS = 4000;
@@ -91,8 +91,20 @@ export class GitDiffService {
       status,
       headContentAvailable: head.ok && head.stdout.length > 0,
       diff,
+      lastCommit: this.readLastCommit(root, relativePath),
       note: this.noteFor(status, tracked, head.ok, diff !== null),
     };
+  }
+
+  private readLastCommit(root: string, relativePath: string): GitCommitEvidenceDto | null {
+    const result = this.run(
+      ['log', '-1', '--format=%H%x00%h%x00%s%x00%an%x00%aI', '--', relativePath],
+      root,
+    );
+    if (!result.ok) return null;
+    const [hash, shortHash, subject, author, committedAt] = result.stdout.trim().split('\0');
+    if (!hash || !shortHash || !subject || !author || !committedAt) return null;
+    return { hash, shortHash, subject, author, committedAt };
   }
 
   /** HEAD blob for a tracked file, with its SHA-256 for before-snapshot checks. */

@@ -18,7 +18,7 @@
 </p>
 
 <p align="center">
-  <a href="https://github.com/Skander-Bardaoui/AgentVault/releases/download/v1.6.12/AgentVault-Setup-1.6.12-x64.exe"><b>Download for Windows</b></a>
+  <a href="https://github.com/Skander-Bardaoui/AgentVault/releases/download/v1.6.13/AgentVault-Setup-1.6.13-x64.exe"><b>Download for Windows</b></a>
   &nbsp;·&nbsp;
   <a href="#build-from-source">Build from source</a>
   &nbsp;·&nbsp;
@@ -73,6 +73,7 @@ Open any session to replay its prompt timeline, see the files each prompt change
 
 - **Local by construction.** SQLite database, no cloud service, no telemetry upload, no hosted backend.
 - **Honest attribution.** Every file change carries a confidence level and evidence. Manual edits are never labeled as AI-generated.
+- **Commit context.** The latest local Git commit for each changed file — short hash, message, and author — straight from your repository, no GitHub or network required.
 - **Agent detection.** Finds the supported AI coding tools installed on your machine and shows each one's explicit capture-support level.
 - **Recursive monitoring.** Watch chosen folders; session project folders are picked up automatically, with exclusions when you need them.
 - **Nested-project aware.** Projects are resolved from session metadata, so a nested repository stays its own project and a marker-less monitored folder owns its sessions.
@@ -83,7 +84,7 @@ Open any session to replay its prompt timeline, see the files each prompt change
 ## Download & install
 
 1. Open the [latest release](https://github.com/Skander-Bardaoui/AgentVault/releases/latest).
-2. Download [**AgentVault-Setup-1.6.12-x64.exe**](https://github.com/Skander-Bardaoui/AgentVault/releases/download/v1.6.12/AgentVault-Setup-1.6.12-x64.exe).
+2. Download [**AgentVault-Setup-1.6.13-x64.exe**](https://github.com/Skander-Bardaoui/AgentVault/releases/download/v1.6.13/AgentVault-Setup-1.6.13-x64.exe).
 3. Run the installer and choose:
    - **Just for me** (per-user install, no administrator rights needed)
    - an installation folder (default is under your local AppData)
@@ -96,7 +97,7 @@ The installer is currently unsigned, so Windows SmartScreen may show a warning. 
 
 ### Portable version
 
-Prefer no installation? Download [**AgentVault-Portable-1.6.12-x64.exe**](https://github.com/Skander-Bardaoui/AgentVault/releases/download/v1.6.12/AgentVault-Portable-1.6.12-x64.exe) from the same release and run it directly. It extracts to a temporary folder at startup. Your database and settings still live in `%APPDATA%\agentvault`, so data is shared with the installed version.
+Prefer no installation? Download [**AgentVault-Portable-1.6.13-x64.exe**](https://github.com/Skander-Bardaoui/AgentVault/releases/download/v1.6.13/AgentVault-Portable-1.6.13-x64.exe) from the same release and run it directly. It extracts to a temporary folder at startup. Your database and settings still live in `%APPDATA%\agentvault`, so data is shared with the installed version.
 
 ### Uninstalling
 

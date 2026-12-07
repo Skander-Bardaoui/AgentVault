@@ -338,6 +338,26 @@ export function FileChangeInspector({
                   {data.git.tracked ? 'Tracked' : 'Not tracked'} · {data.git.status} ·{' '}
                   {data.git.relativePath}
                 </span>
+                {data.git.lastCommit ? (
+                  <div className="flex flex-col gap-0.5 border-t border-outline-variant pt-1.5">
+                    <span className="flex min-w-0 items-center gap-1.5 font-body text-body-sm text-on-surface">
+                      <span className="shrink-0 rounded-xs bg-surface-container-high px-1.5 py-0.5 font-mono text-mono-sm">
+                        {data.git.lastCommit.shortHash}
+                      </span>
+                      <span className="truncate" title={data.git.lastCommit.subject}>
+                        {data.git.lastCommit.subject}
+                      </span>
+                    </span>
+                    <span className="font-body text-body-sm text-on-surface-variant">
+                      {data.git.lastCommit.author} ·{' '}
+                      {formatDateTime(data.git.lastCommit.committedAt)}
+                    </span>
+                  </div>
+                ) : (
+                  <span className="font-body text-body-sm text-on-surface-variant">
+                    No commit history for this path yet.
+                  </span>
+                )}
                 <span className="font-body text-body-sm text-on-surface-variant">
                   {data.git.note}
                 </span>
