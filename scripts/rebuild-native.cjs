@@ -14,7 +14,7 @@ const bin = path.join(
 );
 
 const result = spawnSync(
-  bin,
+  `"${bin}"`,
   [
     '--runtime=electron',
     `--target=${electronVersion}`,

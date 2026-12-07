@@ -25,6 +25,7 @@
     "dist:win": "npm run build && electron-builder --win --x64",
     "dist:win:portable": "npm run build && electron-builder --win portable --x64",
     "dist:win:clean": "npm run clean && npm run rebuild:native && npm run dist:win",
+    "install:app": "npm ci && npm run rebuild:native && npm run dist:win && node scripts/install-built.cjs",
     "typecheck": "tsc -p tsconfig.json --noEmit && tsc -p electron/tsconfig.json --noEmit",
     "test:codeintel": "cross-env ELECTRON_RUN_AS_NODE=1 electron dist-tests/codeintel.test.cjs",
     "test:background": "cross-env ELECTRON_RUN_AS_NODE=1 electron dist-tests/background.test.cjs",
@@ -121,5 +122,11 @@
     "portable": {
       "artifactName": "AgentVault-Portable-${version}-${arch}.${ext}"
     }
+  },
+  "allowScripts": {
+    "better-sqlite3@12.11.1": true,
+    "electron@33.4.11": true,
+    "esbuild@0.28.2": true,
+    "esbuild@0.25.12": true
   }
 }

@@ -93,6 +93,8 @@ Open any session to replay its prompt timeline, see the files each prompt change
 
 **Requirements:** Windows 10 or 11, 64-bit.
 
+Already have the source? Clone it and run `npm run install:app` — see [One-command install from a clone](#one-command-install-from-a-clone).
+
 The installer is currently unsigned, so Windows SmartScreen may show a warning. Choose **More info → Run anyway** to continue.
 
 ### Portable version
@@ -128,6 +130,18 @@ AgentVault does not upload prompts, responses, file contents, or usage data. Man
 ## Build from source
 
 Prerequisites: Node.js 20+ and npm on Windows x64.
+
+### One-command install from a clone
+
+Cloned the repository and just want the app installed? From the repo folder:
+
+```bash
+npm run install:app
+```
+
+This installs dependencies, rebuilds `better-sqlite3` for Electron, packages the Windows installer, runs it for the current user (no administrator rights), and launches AgentVault. Data lives in `%APPDATA%\agentvault`, exactly like a release install.
+
+### Development
 
 ```bash
 npm ci
