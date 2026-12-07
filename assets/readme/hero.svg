@@ -99,7 +99,7 @@
     <g transform="translate(1234 74)">
       <rect width="272" height="46" rx="23" fill="#0E1430" stroke="#7E8CFF" stroke-opacity="0.35"/>
       <circle cx="26" cy="23" r="5" fill="#34D399" class="blip"/>
-      <text x="46" y="30" font-size="18" font-family="Consolas, Menlo, monospace" fill="#9BA3C7">v1.6.11 · Windows x64</text>
+      <text x="46" y="30" font-size="18" font-family="Consolas, Menlo, monospace" fill="#9BA3C7">v1.6.12 · Windows x64</text>
     </g>
   </g>
 

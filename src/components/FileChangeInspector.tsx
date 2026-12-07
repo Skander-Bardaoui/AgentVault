@@ -1,5 +1,5 @@
-import { useState } from 'react';
-import { X } from 'lucide-react';
+import { useEffect, useRef, useState } from 'react';
+import { ChevronDown, X } from 'lucide-react';
 import { Badge } from '@/components/ui/Badge';
 import { Button } from '@/components/ui/Button';
 import {
@@ -51,7 +51,9 @@ export function FileChangeInspector({
   const [busy, setBusy] = useState(false);
   const [actionError, setActionError] = useState<string | null>(null);
   const [promptId, setPromptId] = useState<string>('');
+  const [menuOpen, setMenuOpen] = useState(false);
   const [selectedSymbolId, setSelectedSymbolId] = useState<string | null>(null);
+  const attributionRef = useRef<HTMLDivElement | null>(null);
 
   const { data, error, loading, reload } = useAsync(
     () => unwrap(db.getFileChangeDetails(fileChangeId)),
@@ -70,6 +72,36 @@ export function FileChangeInspector({
   const effectivePromptId =
     promptId || attribution?.promptId || prompts?.[0]?.id || '';
   const confidence = attribution?.confidence ?? null;
+  const promptSequence =
+    prompts?.find((prompt) => prompt.id === effectivePromptId)?.sequenceNumber ??
+    data?.context?.promptSequenceNumber ??
+    null;
+  const needsReview = confidence === 'medium' || confidence === 'low';
+  const reviewEvidence = needsReview
+    ? (attribution?.evidenceSources ?? [])
+        .filter((source) => source !== 'none' && source !== 'manual')
+        .map((source) => evidenceLabel[source])
+        .join(' · ')
+    : '';
+
+  useEffect(() => {
+    if (!menuOpen) return undefined;
+    attributionRef.current?.scrollIntoView({ block: 'nearest' });
+    const handlePointerDown = (event: MouseEvent) => {
+      if (!attributionRef.current?.contains(event.target as Node)) {
+        setMenuOpen(false);
+      }
+    };
+    const handleKeyDown = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') setMenuOpen(false);
+    };
+    document.addEventListener('mousedown', handlePointerDown);
+    document.addEventListener('keydown', handleKeyDown);
+    return () => {
+      document.removeEventListener('mousedown', handlePointerDown);
+      document.removeEventListener('keydown', handleKeyDown);
+    };
+  }, [menuOpen]);
 
   const apply = async (action: FileAttributionAction) => {
     setBusy(true);
@@ -83,6 +115,7 @@ export function FileChangeInspector({
         ),
       );
       setVersion((current) => current + 1);
+      setMenuOpen(false);
       onChanged?.();
     } catch (failure) {
       setActionError(failure instanceof Error ? failure.message : String(failure));
@@ -316,67 +349,111 @@ export function FileChangeInspector({
             )}
           </div>
 
-          <div className="flex flex-col gap-2 border-t border-outline-variant pt-3">
-            <span className="font-label text-label-sm text-on-surface-variant">
-              Manual attribution
-            </span>
-            {sessionId ? (
-              <>
-                <select
-                  value={effectivePromptId}
-                  onChange={(event) => setPromptId(event.target.value)}
-                  className="w-full rounded-xs border border-outline-variant bg-surface-container px-2.5 py-1.5 font-body text-body-sm text-on-surface"
-                  aria-label="Select prompt for manual attribution"
-                >
-                  {(prompts ?? []).map((prompt) => (
-                    <option key={prompt.id} value={prompt.id}>
-                      #{prompt.sequenceNumber} · {prompt.promptText.slice(0, 60)}
-                    </option>
-                  ))}
-                  {(prompts ?? []).length === 0 ? (
-                    <option value="">No prompts in this session</option>
-                  ) : null}
-                </select>
-                <div className="flex flex-wrap gap-1.5">
-                  <Button
-                    size="sm"
-                    variant="primary"
-                    disabled={busy || !effectivePromptId}
-                    onClick={() => void apply('assign')}
-                  >
-                    Assign
-                  </Button>
-                  <Button
-                    size="sm"
-                    disabled={busy || !effectivePromptId}
-                    onClick={() => void apply('mark_manual')}
-                  >
-                    Mark manual
-                  </Button>
-                  <Button
-                    size="sm"
-                    disabled={busy}
-                    onClick={() => void apply('mark_unknown')}
-                  >
-                    Mark unknown
-                  </Button>
-                  <Button
-                    size="sm"
-                    variant="destructive"
-                    disabled={busy}
-                    onClick={() => void apply('remove')}
-                  >
-                    Remove
-                  </Button>
-                </div>
-              </>
-            ) : (
-              <span className="font-body text-body-sm text-on-surface-variant">
-                Manual attribution needs a captured prompt for this change.
+          <div
+            ref={attributionRef}
+            className="flex flex-col gap-2 border-t border-outline-variant pt-3"
+          >
+            <span className="font-label text-label-sm text-on-surface-variant">Attribution</span>
+            <button
+              type="button"
+              aria-expanded={menuOpen}
+              aria-haspopup="true"
+              onClick={() => setMenuOpen((open) => !open)}
+              className="flex w-full items-center justify-between gap-2 rounded-sm border border-outline-variant bg-surface-container px-2.5 py-1.5 text-left hover:bg-surface-container-high"
+            >
+              <span className="flex min-w-0 items-center gap-2">
+                <Badge tone={confidenceTone(confidence)}>
+                  {confidenceLabel[confidence ?? 'unattributed']}
+                </Badge>
+                <span className="truncate font-body text-body-sm text-on-surface-variant">
+                  {promptSequence ? `#${promptSequence}` : 'No prompt linked'}
+                  {attribution?.isManual ? ' · Manual' : ''}
+                </span>
               </span>
-            )}
-            {actionError ? (
-              <span className="font-body text-body-sm text-error">{actionError}</span>
+              <ChevronDown
+                className={cx(
+                  'h-3.5 w-3.5 shrink-0 text-on-surface-variant transition-transform',
+                  menuOpen ? 'rotate-180' : undefined,
+                )}
+                aria-hidden="true"
+              />
+            </button>
+
+            {menuOpen ? (
+              <div className="flex flex-col gap-2 rounded-sm border border-outline-variant bg-surface-container-lowest p-2.5">
+                {sessionId ? (
+                  <>
+                    {needsReview && promptSequence ? (
+                      <span className="font-body text-body-sm text-tertiary">
+                        Suggested #{promptSequence}
+                        {reviewEvidence ? ` · ${reviewEvidence}` : ''} — review and confirm.
+                      </span>
+                    ) : null}
+                    <select
+                      value={effectivePromptId}
+                      onChange={(event) => setPromptId(event.target.value)}
+                      className="w-full rounded-xs border border-outline-variant bg-surface-container px-2.5 py-1.5 font-body text-body-sm text-on-surface"
+                      aria-label="Select prompt for manual attribution"
+                    >
+                      {(prompts ?? []).map((prompt) => (
+                        <option key={prompt.id} value={prompt.id}>
+                          #{prompt.sequenceNumber} · {prompt.promptText.slice(0, 60)}
+                        </option>
+                      ))}
+                      {(prompts ?? []).length === 0 ? (
+                        <option value="">No prompts in this session</option>
+                      ) : null}
+                    </select>
+                    <div className="grid grid-cols-2 gap-1.5">
+                      <Button
+                        size="sm"
+                        variant="primary"
+                        className="w-full"
+                        disabled={busy || !effectivePromptId}
+                        onClick={() => void apply('assign')}
+                      >
+                        Assign
+                      </Button>
+                      <Button
+                        size="sm"
+                        className="w-full"
+                        disabled={busy || !effectivePromptId}
+                        onClick={() => void apply('mark_manual')}
+                      >
+                        Mark manual
+                      </Button>
+                      <Button
+                        size="sm"
+                        className="w-full"
+                        disabled={busy}
+                        onClick={() => void apply('mark_unknown')}
+                      >
+                        Mark unknown
+                      </Button>
+                      <Button
+                        size="sm"
+                        variant="destructive"
+                        className="w-full"
+                        disabled={busy}
+                        onClick={() => void apply('remove')}
+                      >
+                        Remove
+                      </Button>
+                    </div>
+                    <span className="font-body text-body-sm text-on-surface-variant">
+                      Manual corrections override automatic correlation and are kept as manual
+                      review.
+                    </span>
+                  </>
+                ) : (
+                  <span className="font-body text-body-sm text-on-surface-variant">
+                    Manual attribution needs a captured prompt for this change.
+                  </span>
+                )}
+                {actionError ? (
+                  <span className="font-body text-body-sm text-error">{actionError}</span>
+                ) : null}
+              </div>
             ) : null}
           </div>
         </div>
