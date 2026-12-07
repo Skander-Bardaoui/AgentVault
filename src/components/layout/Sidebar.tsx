@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { NavLink, useLocation } from 'react-router-dom';
+import { NavLink, useLocation, useNavigate } from 'react-router-dom';
 import {
   Cpu,
   FileDiff,
@@ -12,7 +12,9 @@ import {
 import { cx } from '@/lib/cx';
 import { agentvault } from '@/lib/api';
 import { useMonitoringStatus } from '@/lib/useMonitoringStatus';
+import { useUpdateState } from '@/lib/useUpdateState';
 import { BrandMark } from '@/components/brand/BrandMark';
+import type { UpdateStateDto } from '@/types/agentvault';
 
 interface NavItem {
   label: string;
@@ -29,10 +31,49 @@ const navItems: NavItem[] = [
   { label: 'Settings', to: '/settings', icon: Settings },
 ];
 
+function updateSummary(
+  state: UpdateStateDto | null,
+): { label: string; dot: string; text: string } | null {
+  switch (state?.status) {
+    case 'checking':
+      return {
+        label: 'Checking for updates…',
+        dot: 'bg-on-surface-variant',
+        text: 'text-on-surface-variant',
+      };
+    case 'available':
+      return {
+        label: 'Downloading update…',
+        dot: 'bg-warning',
+        text: 'text-warning',
+      };
+    case 'downloading':
+      return {
+        label: `Downloading ${state.progressPercent ?? 0}%`,
+        dot: 'bg-warning',
+        text: 'text-warning',
+      };
+    case 'downloaded':
+      return {
+        label: `Update ${state.latestVersion ?? ''} ready`.trim(),
+        dot: 'bg-success',
+        text: 'text-success',
+      };
+    case 'not-available':
+      return { label: 'Up to date', dot: 'bg-success', text: 'text-success' };
+    case 'error':
+      return { label: 'Update check failed', dot: 'bg-error', text: 'text-error' };
+    default:
+      return null;
+  }
+}
+
 export function Sidebar() {
   const { pathname } = useLocation();
+  const navigate = useNavigate();
   const { data: watcher } = useMonitoringStatus(8000);
-  const [label, setLabel] = useState('v1.6.14-win64');
+  const { state: updateState } = useUpdateState();
+  const [label, setLabel] = useState('v1.6.15-win64');
 
   useEffect(() => {
     void agentvault.getAppInfo().then((info) => {
@@ -66,6 +107,7 @@ export function Sidebar() {
         : watcherStatus === 'paused'
           ? 'text-warning'
           : 'text-on-surface-variant';
+  const update = updateSummary(updateState);
 
   return (
     <aside className="flex w-[240px] shrink-0 flex-col justify-between border-r border-outline-variant bg-surface-container-lowest">
@@ -122,6 +164,23 @@ export function Sidebar() {
           <span className="font-mono text-mono-sm">{label}</span>
           <span className="font-mono text-mono-sm tabular-nums">SQLite WAL</span>
         </div>
+        {update ? (
+          <button
+            type="button"
+            onClick={() => navigate('/settings')}
+            className={cx(
+              'flex items-center gap-1.5 px-2.5 text-left font-mono text-mono-sm transition-colors duration-state-change hover:underline',
+              update.text,
+            )}
+            title="Open update settings"
+          >
+            <span
+              className={cx('h-1.5 w-1.5 shrink-0 rounded-full', update.dot)}
+              aria-hidden="true"
+            />
+            <span className="truncate">{update.label}</span>
+          </button>
+        ) : null}
       </div>
     </aside>
   );
