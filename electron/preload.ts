@@ -32,6 +32,7 @@ import {
   type PromptDto,
   type SearchResultsDto,
   type SessionDetailsDto,
+  type SessionDeltaDto,
   type SessionDto,
   type SettingsSnapshotDto,
   type UpdateStateDto,
@@ -68,6 +69,11 @@ const db = Object.freeze({
     invoke<SessionDto[]>(IPC_CHANNELS.dbListSessions, filters ?? {}),
   getSessionDetails: (sessionId: string): Promise<IpcResult<SessionDetailsDto>> =>
     invoke<SessionDetailsDto>(IPC_CHANNELS.dbGetSessionDetails, { sessionId }),
+  getSessionDelta: (
+    sessionId: string,
+    cursor: string | null,
+  ): Promise<IpcResult<SessionDeltaDto>> =>
+    invoke<SessionDeltaDto>(IPC_CHANNELS.dbGetSessionDelta, { sessionId, cursor }),
   listPrompts: (sessionId: string): Promise<IpcResult<PromptDto[]>> =>
     invoke<PromptDto[]>(IPC_CHANNELS.dbListPrompts, { sessionId }),
   listFileChanges: (filters?: ListFileChangesRequest): Promise<IpcResult<FileChangeDto[]>> =>

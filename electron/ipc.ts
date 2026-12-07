@@ -20,6 +20,7 @@ import {
   parseGetCodeChangesRequest,
   parseGetFileChangeDetailsRequest,
   parseGetSessionDetailsRequest,
+  parseGetSessionDeltaRequest,
   parseListFileChangesRequest,
   parseListPromptsRequest,
   parseListSessionsRequest,
@@ -286,6 +287,14 @@ export function registerIpcHandlers(
       throw new NotFoundError('Session not found.');
     }
     return details;
+  });
+
+  handle(IPC_CHANNELS.dbGetSessionDelta, parseGetSessionDeltaRequest, (input) => {
+    const delta = db.sessions.getDelta(input.sessionId, input.cursor);
+    if (!delta) {
+      throw new NotFoundError('Session not found.');
+    }
+    return delta;
   });
 
   handle(IPC_CHANNELS.dbListPrompts, parseListPromptsRequest, (input) => {

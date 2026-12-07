@@ -38,6 +38,7 @@ export const IPC_CHANNELS = {
   dbListAgents: 'db:list-agents',
   dbListSessions: 'db:list-sessions',
   dbGetSessionDetails: 'db:get-session-details',
+  dbGetSessionDelta: 'db:get-session-delta',
   dbListPrompts: 'db:list-prompts',
   dbListFileChanges: 'db:list-file-changes',
   dbGetCodeChanges: 'db:get-code-changes',
@@ -458,6 +459,15 @@ export interface SessionDetailsDto {
   prompts: PromptDto[];
 }
 
+export interface SessionDeltaDto {
+  session: SessionDto;
+  /** Changed prompts only, or every prompt when `reset` is true. */
+  prompts: PromptDto[];
+  reset: boolean;
+  /** Cursor to pass on the next delta request. */
+  syncedAt: string;
+}
+
 export interface ProjectDto {
   id: string;
   name: string;
@@ -783,6 +793,11 @@ export interface SettingsSnapshotDto {
 
 export interface GetSessionDetailsRequest {
   sessionId: string;
+}
+
+export interface GetSessionDeltaRequest {
+  sessionId: string;
+  cursor: string | null;
 }
 
 export interface GetCodeChangesRequest {

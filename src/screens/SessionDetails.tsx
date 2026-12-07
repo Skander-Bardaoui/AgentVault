@@ -10,8 +10,9 @@ import {
 } from '@/components/codeintel/SymbolChange';
 import { EmptyState, ErrorState, LoadingState } from '@/components/ui/AsyncState';
 import { cx } from '@/lib/cx';
-import { agentvault, db, unwrap } from '@/lib/api';
+import { agentvault, unwrap } from '@/lib/api';
 import { useAsync } from '@/lib/useAsync';
+import { useSessionLive } from '@/lib/useSessionLive';
 import { formatClock, formatDuration, promptTitle, relativeTo } from '@/lib/format';
 import {
   confidenceShortLabel,
@@ -348,21 +349,11 @@ function PromptCard({
 
 export function SessionDetails() {
   const { sessionId } = useParams();
-  const { data, error, loading, reload } = useAsync(
-    () => unwrap(db.getSessionDetails(sessionId ?? '')),
-    [sessionId],
-  );
+  const { data, error, loading, reload } = useSessionLive(sessionId);
   const { data: monitoredDirectories, reload: reloadMonitoredDirectories } = useAsync(
     () => unwrap(agentvault.monitoring.listDirectories()),
     [],
   );
-
-  // Keep the open session live: capture runs in the background, so prompts and
-  // file changes must appear without leaving and re-entering the page.
-  useEffect(() => {
-    const timer = window.setInterval(reload, 2000);
-    return () => window.clearInterval(timer);
-  }, [reload]);
 
   const prompts = data?.prompts ?? [];
   const orderedPrompts = [...prompts].reverse();

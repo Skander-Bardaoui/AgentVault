@@ -115,8 +115,8 @@ export class PromptsRepository {
         `INSERT INTO prompts
            (id, session_id, external_prompt_id, prompt_text, response_text, sequence_number,
             status, sent_at, response_started_at, completed_at, tool_event_count,
-            capture_source, capture_completeness)
-         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+            capture_source, capture_completeness, updated_at)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
       )
       .run(
         id,
@@ -132,6 +132,7 @@ export class PromptsRepository {
         input.toolEventCount ?? 0,
         input.captureSource ?? 'none',
         input.captureCompleteness ?? 'unknown',
+        nowIso(),
       );
     return id;
   }
@@ -185,6 +186,8 @@ export class PromptsRepository {
       params.push(changes.captureCompleteness);
     }
     if (assignments.length > 0) {
+      assignments.push('updated_at = ?');
+      params.push(nowIso());
       params.push(id);
       this.db.prepare(`UPDATE prompts SET ${assignments.join(', ')} WHERE id = ?`).run(...params);
     }
@@ -193,8 +196,10 @@ export class PromptsRepository {
 
   incrementToolEvents(id: string): void {
     this.db
-      .prepare('UPDATE prompts SET tool_event_count = tool_event_count + 1 WHERE id = ?')
-      .run(id);
+      .prepare(
+        'UPDATE prompts SET tool_event_count = tool_event_count + 1, updated_at = ? WHERE id = ?',
+      )
+      .run(nowIso(), id);
   }
 
   delete(id: string): boolean {

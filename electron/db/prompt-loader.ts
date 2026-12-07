@@ -22,7 +22,8 @@ import { FileEventTimelineService } from '../correlation/file-event-timeline-ser
 import type { PromptExecutionContextDto } from '../channels';
 import { FILE_CHANGE_SELECT, type FileChangeRow } from './mappers';
 import { ConversationEventsRepository } from './repositories/conversation-events';
-import type { SqliteDatabase, SqliteStatement } from './types';
+import { placeholders } from './sql';
+import type { SqliteDatabase } from './types';
 
 export interface PromptRow {
   id: string;
@@ -107,22 +108,37 @@ function durationFor(prompt: PromptRow): number | null {
 /**
  * Loads every prompt of a session together with formal Phase 6 attributions,
  * legacy time-window candidates (deduplicated), execution context and timeline.
+ * Passing `promptIds` hydrates only those prompts so live refreshes can fetch
+ * just the prompts that changed.
  */
-export function loadSessionPrompts(db: SqliteDatabase, sessionId: string): PromptDto[] {
-  const promptStatement: SqliteStatement<[string], PromptRow> = db.prepare(
+export function loadSessionPrompts(
+  db: SqliteDatabase,
+  sessionId: string,
+  promptIds?: readonly string[],
+): PromptDto[] {
+  const selected = promptIds ? [...new Set(promptIds)] : null;
+  if (selected && selected.length === 0) {
+    return [];
+  }
+  const ids = selected ?? [];
+  const promptFilter = selected ? ` AND id IN (${placeholders(selected.length)})` : '';
+  const promptStatement = db.prepare<unknown[], PromptRow>(
     `SELECT id, session_id, external_prompt_id, prompt_text, response_text, sequence_number,
             status, sent_at, response_started_at, completed_at, tool_event_count,
             capture_source, capture_completeness
-     FROM prompts WHERE session_id = ? ORDER BY sequence_number ASC`,
+     FROM prompts WHERE session_id = ?${promptFilter} ORDER BY sequence_number ASC`,
   );
-  const prompts = promptStatement.all(sessionId);
+  const prompts = promptStatement.all(sessionId, ...ids);
   if (prompts.length === 0) {
     return [];
   }
 
+  const contextFilter = selected
+    ? ` AND prompt_id IN (${placeholders(selected.length)})`
+    : '';
   const contexts = db
     .prepare<
-      [string],
+      unknown[],
       {
         prompt_id: string;
         id: string;
@@ -138,9 +154,9 @@ export function loadSessionPrompts(db: SqliteDatabase, sessionId: string): Promp
     >(
       `SELECT id, prompt_id, session_id, agent_instance_id, working_directory, project_id,
               status, started_at, response_completed_at, closed_at
-       FROM prompt_execution_contexts WHERE session_id = ?`,
+       FROM prompt_execution_contexts WHERE session_id = ?${contextFilter}`,
     )
-    .all(sessionId);
+    .all(sessionId, ...ids);
   const nowMs = Date.now();
   const contextByPrompt = new Map<string, PromptExecutionContextDto>();
   for (const row of contexts) {
@@ -164,56 +180,98 @@ export function loadSessionPrompts(db: SqliteDatabase, sessionId: string): Promp
     });
   }
 
-  const attributedRows = db
-    .prepare<[string, string], FileChangeRow>(
-      `${FILE_CHANGE_SELECT}
-       WHERE COALESCE(fc.prompt_id, fca.prompt_id) IN (
-         SELECT id FROM prompts WHERE session_id = ?
-       ) OR fc.session_id = ?
-       ORDER BY fc.timestamp ASC`,
-    )
-    .all(sessionId, sessionId);
+  const attributedRows = selected
+    ? db
+        .prepare<unknown[], FileChangeRow>(
+          `${FILE_CHANGE_SELECT}
+           WHERE COALESCE(fc.prompt_id, fca.prompt_id) IN (${placeholders(selected.length)})
+           ORDER BY fc.timestamp ASC`,
+        )
+        .all(...ids)
+    : db
+        .prepare<[string, string], FileChangeRow>(
+          `${FILE_CHANGE_SELECT}
+           WHERE COALESCE(fc.prompt_id, fca.prompt_id) IN (
+             SELECT id FROM prompts WHERE session_id = ?
+           ) OR fc.session_id = ?
+           ORDER BY fc.timestamp ASC`,
+        )
+        .all(sessionId, sessionId);
 
-  const candidates = db
-    .prepare<[string], CandidateRow>(
-      `SELECT pfc.prompt_id, pfc.file_change_id, pfc.file_path, pfc.event_timestamp,
-              pfc.confidence, pfc.association_method, fc.operation, fc.change_source,
-              (SELECT COUNT(*) FROM file_snapshots fsb
-                WHERE fsb.file_change_id = pfc.file_change_id
-                  AND fsb.phase = 'before' AND fsb.status = 'stored') AS has_before_snapshot,
-              (SELECT COUNT(*) FROM file_snapshots fsa
-                WHERE fsa.file_change_id = pfc.file_change_id
-                  AND fsa.phase = 'after' AND fsa.status = 'stored') AS has_after_snapshot
-       FROM prompt_file_candidates pfc
-       JOIN file_changes fc ON fc.id = pfc.file_change_id
-       WHERE pfc.session_id = ?
-         AND NOT EXISTS (
-           SELECT 1 FROM file_change_attributions fca
-           WHERE fca.file_change_id = pfc.file_change_id
-         )
-         AND NOT EXISTS (
-           SELECT 1 FROM file_changes direct
-           WHERE direct.id = pfc.file_change_id AND direct.prompt_id IS NOT NULL
-         )
-       ORDER BY pfc.event_timestamp ASC`,
-    )
-    .all(sessionId);
+  const candidates = selected
+    ? db
+        .prepare<unknown[], CandidateRow>(
+          `SELECT pfc.prompt_id, pfc.file_change_id, pfc.file_path, pfc.event_timestamp,
+                  pfc.confidence, pfc.association_method, fc.operation, fc.change_source,
+                  (SELECT COUNT(*) FROM file_snapshots fsb
+                    WHERE fsb.file_change_id = pfc.file_change_id
+                      AND fsb.phase = 'before' AND fsb.status = 'stored') AS has_before_snapshot,
+                  (SELECT COUNT(*) FROM file_snapshots fsa
+                    WHERE fsa.file_change_id = pfc.file_change_id
+                      AND fsa.phase = 'after' AND fsa.status = 'stored') AS has_after_snapshot
+           FROM prompt_file_candidates pfc
+           JOIN file_changes fc ON fc.id = pfc.file_change_id
+           WHERE pfc.session_id = ? AND pfc.prompt_id IN (${placeholders(selected.length)})
+             AND NOT EXISTS (
+               SELECT 1 FROM file_change_attributions fca
+               WHERE fca.file_change_id = pfc.file_change_id
+             )
+             AND NOT EXISTS (
+               SELECT 1 FROM file_changes direct
+               WHERE direct.id = pfc.file_change_id AND direct.prompt_id IS NOT NULL
+             )
+           ORDER BY pfc.event_timestamp ASC`,
+        )
+        .all(sessionId, ...ids)
+    : db
+        .prepare<[string], CandidateRow>(
+          `SELECT pfc.prompt_id, pfc.file_change_id, pfc.file_path, pfc.event_timestamp,
+                  pfc.confidence, pfc.association_method, fc.operation, fc.change_source,
+                  (SELECT COUNT(*) FROM file_snapshots fsb
+                    WHERE fsb.file_change_id = pfc.file_change_id
+                      AND fsb.phase = 'before' AND fsb.status = 'stored') AS has_before_snapshot,
+                  (SELECT COUNT(*) FROM file_snapshots fsa
+                    WHERE fsa.file_change_id = pfc.file_change_id
+                      AND fsa.phase = 'after' AND fsa.status = 'stored') AS has_after_snapshot
+           FROM prompt_file_candidates pfc
+           JOIN file_changes fc ON fc.id = pfc.file_change_id
+           WHERE pfc.session_id = ?
+             AND NOT EXISTS (
+               SELECT 1 FROM file_change_attributions fca
+               WHERE fca.file_change_id = pfc.file_change_id
+             )
+             AND NOT EXISTS (
+               SELECT 1 FROM file_changes direct
+               WHERE direct.id = pfc.file_change_id AND direct.prompt_id IS NOT NULL
+             )
+           ORDER BY pfc.event_timestamp ASC`,
+        )
+        .all(sessionId);
 
+  const codeChangeFilter = selected
+    ? `cc.file_change_id IN (SELECT id FROM file_changes WHERE prompt_id IN (${placeholders(selected.length)}))
+       OR cc.file_change_id IN (
+         SELECT file_change_id FROM file_change_attributions WHERE prompt_id IN (${placeholders(selected.length)})
+       )
+       OR cc.file_change_id IN (
+         SELECT file_change_id FROM prompt_file_candidates WHERE prompt_id IN (${placeholders(selected.length)})
+       )`
+    : `cc.file_change_id IN (SELECT id FROM file_changes WHERE session_id = ?)
+       OR cc.file_change_id IN (
+         SELECT file_change_id FROM file_change_attributions WHERE session_id = ?
+       )
+       OR cc.file_change_id IN (
+         SELECT file_change_id FROM prompt_file_candidates WHERE session_id = ?
+       )`;
   const codeChanges = db
-    .prepare<[string, string, string], CodeChangeRow>(
+    .prepare<unknown[], CodeChangeRow>(
       `SELECT cc.id, cc.file_change_id, cc.symbol_name, cc.symbol_type, cc.change_type,
               cc.old_code, cc.new_code
        FROM code_changes cc
-       WHERE cc.file_change_id IN (SELECT id FROM file_changes WHERE session_id = ?)
-          OR cc.file_change_id IN (
-            SELECT file_change_id FROM file_change_attributions WHERE session_id = ?
-          )
-          OR cc.file_change_id IN (
-            SELECT file_change_id FROM prompt_file_candidates WHERE session_id = ?
-          )
+       WHERE ${codeChangeFilter}
        ORDER BY cc.rowid ASC`,
     )
-    .all(sessionId, sessionId, sessionId);
+    .all(...(selected ? [...ids, ...ids, ...ids] : [sessionId, sessionId, sessionId]));
 
   const codeByFile = new Map<string, CodeChangeDto[]>();
   for (const row of codeChanges) {
@@ -222,8 +280,19 @@ export function loadSessionPrompts(db: SqliteDatabase, sessionId: string): Promp
     codeByFile.set(row.file_change_id, list);
   }
 
+  const symbolFilter = selected
+    ? `cs.file_change_id IN (
+         SELECT id FROM file_changes WHERE prompt_id IN (${placeholders(selected.length)})
+         UNION SELECT file_change_id FROM file_change_attributions WHERE prompt_id IN (${placeholders(selected.length)})
+         UNION SELECT file_change_id FROM prompt_file_candidates WHERE prompt_id IN (${placeholders(selected.length)})
+       )`
+    : `cs.file_change_id IN (
+         SELECT id FROM file_changes WHERE session_id = ?
+         UNION SELECT file_change_id FROM file_change_attributions WHERE session_id = ?
+         UNION SELECT file_change_id FROM prompt_file_candidates WHERE session_id = ?
+       )`;
   const symbolRows = db
-    .prepare<[string, string, string], CodeSymbolChangeRow>(
+    .prepare<unknown[], CodeSymbolChangeRow>(
       `SELECT cs.id, cs.file_analysis_id, cs.file_change_id, cs.language,
               cs.symbol_name, cs.symbol_type, cs.parent_symbol,
               cs.parent_stable_identifier, cs.stable_identifier, cs.change_type,
@@ -238,14 +307,10 @@ export function loadSessionPrompts(db: SqliteDatabase, sessionId: string): Promp
        LEFT JOIN agents a ON a.id = cs.agent_id
        LEFT JOIN sessions s ON s.id = cs.session_id
        LEFT JOIN prompts pr ON pr.id = cs.prompt_id
-       WHERE cs.file_change_id IN (
-           SELECT id FROM file_changes WHERE session_id = ?
-           UNION SELECT file_change_id FROM file_change_attributions WHERE session_id = ?
-           UNION SELECT file_change_id FROM prompt_file_candidates WHERE session_id = ?
-         )
+       WHERE ${symbolFilter}
        ORDER BY COALESCE(cs.new_start_line, cs.old_start_line) ASC, cs.rowid ASC`,
     )
-    .all(sessionId, sessionId, sessionId);
+    .all(...(selected ? [...ids, ...ids, ...ids] : [sessionId, sessionId, sessionId]));
 
   const symbolsByFile = new Map<string, CodeSymbolChangeDto[]>();
   for (const row of symbolRows) {

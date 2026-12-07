@@ -10,6 +10,7 @@ import type {
   GetCodeChangesRequest,
   GetFileChangeDetailsRequest,
   GetSessionDetailsRequest,
+  GetSessionDeltaRequest,
   ListFileChangesRequest,
   ListPromptsRequest,
   ListSessionsRequest,
@@ -208,6 +209,19 @@ export function parseListFileChangesRequest(input: unknown): ParsedListFileChang
 export function parseGetSessionDetailsRequest(input: unknown): GetSessionDetailsRequest {
   const record = asRecord(input);
   return { sessionId: readId(record.sessionId, 'sessionId') };
+}
+
+export function parseGetSessionDeltaRequest(input: unknown): GetSessionDeltaRequest {
+  const record = asRecord(input);
+  const raw = record.cursor;
+  let cursor: string | null = null;
+  if (raw !== undefined && raw !== null) {
+    if (typeof raw !== 'string' || raw.length === 0 || raw.length > 40) {
+      throw new ValidationError('"cursor" must be an ISO timestamp string or null.');
+    }
+    cursor = raw;
+  }
+  return { sessionId: readId(record.sessionId, 'sessionId'), cursor };
 }
 
 export function parseListPromptsRequest(input: unknown): ListPromptsRequest {

@@ -73,7 +73,7 @@ export function Sidebar() {
   const navigate = useNavigate();
   const { data: watcher } = useMonitoringStatus(8000);
   const { state: updateState } = useUpdateState();
-  const [label, setLabel] = useState('v1.6.16-win64');
+  const [label, setLabel] = useState('v1.6.17-win64');
 
   useEffect(() => {
     void agentvault.getAppInfo().then((info) => {

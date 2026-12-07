@@ -60,6 +60,7 @@ import type {
   PromptStatus,
   SearchResultsDto,
   SessionDetailsDto,
+  SessionDeltaDto,
   SessionDto,
   SessionStatus,
   SettingsSnapshotDto,
@@ -147,6 +148,7 @@ export type {
   PromptStatus,
   SearchResultsDto,
   SessionDetailsDto,
+  SessionDeltaDto,
   SessionDto,
   SessionStatus,
   SettingsSnapshotDto,
@@ -243,6 +245,7 @@ export interface AgentVaultApi {
     listAgents: () => Promise<IpcResult<AgentDto[]>>;
     listSessions: (filters?: ListSessionsRequest) => Promise<IpcResult<SessionDto[]>>;
     getSessionDetails: (sessionId: string) => Promise<IpcResult<SessionDetailsDto>>;
+    getSessionDelta: (sessionId: string, cursor: string | null) => Promise<IpcResult<SessionDeltaDto>>;
     listPrompts: (sessionId: string) => Promise<IpcResult<PromptDto[]>>;
     listFileChanges: (filters?: ListFileChangesRequest) => Promise<IpcResult<FileChangeDto[]>>;
     getCodeChanges: (fileChangeId: string) => Promise<IpcResult<CodeChangeDto[]>>;

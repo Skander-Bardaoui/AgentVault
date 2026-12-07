@@ -1,4 +1,10 @@
-import type { SearchResultsDto, SessionDetailsDto, SessionDto, SessionStatus } from '../../channels';
+import type {
+  SearchResultsDto,
+  SessionDeltaDto,
+  SessionDetailsDto,
+  SessionDto,
+  SessionStatus,
+} from '../../channels';
 import { SESSION_SELECT, mapSessionRow, type SessionRow } from '../mappers';
 import type { NewSession, SessionFilters } from '../models';
 import { loadSessionPrompts } from '../prompt-loader';
@@ -99,6 +105,91 @@ export class SessionsRepository {
     }
     const prompts = withTransaction(this.db, () => loadSessionPrompts(this.db, id));
     return { session, prompts };
+  }
+
+  /**
+   * Returns only the prompts that changed since `cursor`. A null cursor (or a
+   * change set covering half the session) returns the full prompt list with
+   * `reset` so callers replace rather than merge. Writes to the database are
+   * serialized on the main thread, so every row committed before this call is
+   * either visible or carries a timestamp strictly below the new cursor.
+   */
+  getDelta(id: string, cursor: string | null): SessionDeltaDto | null {
+    const session = this.getById(id);
+    if (!session) {
+      return null;
+    }
+    if (!cursor) {
+      const prompts = withTransaction(this.db, () => loadSessionPrompts(this.db, id));
+      return { session, prompts, reset: true, syncedAt: nowIso() };
+    }
+
+    const rows = this.db
+      .prepare<unknown[], { prompt_id: string | null }>(
+        `SELECT prompt_id FROM file_change_attributions
+           WHERE session_id = ? AND prompt_id IS NOT NULL AND updated_at >= ?
+         UNION
+         SELECT prompt_id FROM prompt_file_candidates
+           WHERE session_id = ? AND created_at >= ?
+         UNION
+         SELECT prompt_id FROM conversation_events
+           WHERE session_id = ? AND prompt_id IS NOT NULL AND received_at >= ?
+         UNION
+         SELECT prompt_id FROM code_symbol_changes
+           WHERE session_id = ? AND prompt_id IS NOT NULL AND analyzed_at >= ?
+         UNION
+         SELECT prompt_id FROM prompt_execution_contexts
+           WHERE session_id = ? AND updated_at >= ?
+         UNION
+         SELECT COALESCE(fc.prompt_id, fca.prompt_id) AS prompt_id
+           FROM file_snapshots fs
+           JOIN file_changes fc ON fc.id = fs.file_change_id
+           LEFT JOIN file_change_attributions fca ON fca.file_change_id = fc.id
+           WHERE fc.session_id = ? AND fs.captured_at >= ?
+         UNION
+         SELECT COALESCE(fc.prompt_id, fca.prompt_id) AS prompt_id
+           FROM file_changes fc
+           LEFT JOIN file_change_attributions fca ON fca.file_change_id = fc.id
+           WHERE fc.session_id = ? AND fc.timestamp >= ?
+         UNION
+         SELECT id AS prompt_id FROM prompts
+           WHERE session_id = ? AND updated_at >= ?`,
+      )
+      .all(
+        id, cursor,
+        id, cursor,
+        id, cursor,
+        id, cursor,
+        id, cursor,
+        id, cursor,
+        id, cursor,
+        id, cursor,
+      );
+
+    const dirty = new Set<string>();
+    for (const row of rows) {
+      if (row.prompt_id) dirty.add(row.prompt_id);
+    }
+    const syncedAt = nowIso();
+    if (dirty.size === 0) {
+      return { session, prompts: [], reset: false, syncedAt };
+    }
+
+    const total =
+      this.db
+        .prepare<[string], { total: number }>(
+          `SELECT COUNT(*) AS total FROM prompts WHERE session_id = ?`,
+        )
+        .get(id)?.total ?? 0;
+    if (total === 0 || dirty.size * 2 >= total) {
+      const prompts = withTransaction(this.db, () => loadSessionPrompts(this.db, id));
+      return { session, prompts, reset: true, syncedAt };
+    }
+
+    const prompts = withTransaction(this.db, () =>
+      loadSessionPrompts(this.db, id, [...dirty]),
+    );
+    return { session, prompts, reset: false, syncedAt };
   }
 
   findByExternal(agentId: string, externalSessionId: string): SessionDto | null {

@@ -548,6 +548,30 @@ export const MIGRATIONS: Migration[] = [
       `);
     },
   },
+  {
+    version: 8,
+    name: 'session-delta-tracking',
+    up: (db) => {
+      db.exec(`
+        ALTER TABLE prompts ADD COLUMN updated_at TEXT;
+        UPDATE prompts
+           SET updated_at = COALESCE(completed_at, response_started_at, sent_at);
+
+        CREATE INDEX idx_prompts_session_updated
+          ON prompts(session_id, updated_at);
+        CREATE INDEX idx_file_attributions_session_updated
+          ON file_change_attributions(session_id, updated_at);
+        CREATE INDEX idx_prompt_candidates_session_created
+          ON prompt_file_candidates(session_id, created_at);
+        CREATE INDEX idx_conversation_events_session_received
+          ON conversation_events(session_id, received_at);
+        CREATE INDEX idx_prompt_contexts_session_updated
+          ON prompt_execution_contexts(session_id, updated_at);
+        CREATE INDEX idx_file_snapshots_captured
+          ON file_snapshots(captured_at);
+      `);
+    },
+  },
 ];
 
 function validateMigrations(migrations: Migration[]): void {

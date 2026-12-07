@@ -19,6 +19,7 @@ import {
   parseGetAgentDetailsRequest,
   parseGetCodeChangesRequest,
   parseGetSessionDetailsRequest,
+  parseGetSessionDeltaRequest,
   parseListFileChangesRequest,
   parseListPromptsRequest,
   parseListSessionsRequest,
@@ -115,7 +116,7 @@ describe('database initialization', () => {
   it('creates the database directory and applies the initial schema', () => {
     const { service, filePath } = fileService();
     assert.equal(fs.existsSync(filePath), true);
-    assert.equal(service.schemaVersion, 7);
+    assert.equal(service.schemaVersion, 8);
     assert.equal(service.connection.pragma('foreign_keys', { simple: true }), 1);
     assert.equal(String(service.connection.pragma('journal_mode', { simple: true })).toLowerCase(), 'wal');
     assert.equal(service.getInfo().path, filePath);
@@ -176,24 +177,24 @@ describe('migration manager', () => {
 
     const reopened = new DatabaseService(filePath);
     openServices.push(reopened);
-    assert.equal(reopened.schemaVersion, 7);
+    assert.equal(reopened.schemaVersion, 8);
     const result = runMigrations(reopened.connection);
     assert.deepEqual(result.applied, []);
-    assert.equal(result.toVersion, 7);
+    assert.equal(result.toVersion, 8);
   });
 
   it('applies an incremental migration and bumps user_version', () => {
     const service = memoryService();
     const migration: Migration = {
-      version: 8,
+      version: 9,
       name: 'add-test-table',
       up: (db) => {
         db.exec('CREATE TABLE migration_probe (id TEXT PRIMARY KEY)');
       },
     };
     const result = runMigrations(service.connection, [...MIGRATIONS, migration]);
-    assert.deepEqual(result.applied, [8]);
-    assert.equal(getSchemaVersion(service.connection), 8);
+    assert.deepEqual(result.applied, [9]);
+    assert.equal(getSchemaVersion(service.connection), 9);
     const probe = service.connection
       .prepare<[], { name: string }>(
         `SELECT name FROM sqlite_master WHERE type = 'table' AND name = 'migration_probe'`,
@@ -205,7 +206,7 @@ describe('migration manager', () => {
   it('rolls back a failing migration without advancing the version', () => {
     const service = memoryService();
     const failing: Migration = {
-      version: 8,
+      version: 9,
       name: 'failing-migration',
       up: (db) => {
         db.exec('CREATE TABLE should_not_exist (id TEXT PRIMARY KEY)');
@@ -213,7 +214,7 @@ describe('migration manager', () => {
       },
     };
     assert.throws(() => runMigrations(service.connection, [...MIGRATIONS, failing]), /boom/);
-    assert.equal(getSchemaVersion(service.connection), 7);
+    assert.equal(getSchemaVersion(service.connection), 8);
     const table = service.connection
       .prepare<[], { name: string }>(
         `SELECT name FROM sqlite_master WHERE type = 'table' AND name = 'should_not_exist'`,
@@ -787,7 +788,120 @@ describe('persistence', () => {
     assert.equal(reopened.sessions.getById(session.id)?.title, 'Implement SQLite WAL indexer');
     assert.equal(reopened.prompts.listBySession(session.id).length, 1);
     assert.equal(reopened.settings.get('redact_secrets'), 'true');
-    assert.equal(reopened.schemaVersion, 7);
+    assert.equal(reopened.schemaVersion, 8);
+  });
+});
+
+describe('session delta loading', () => {
+  const tick = (ms = 25): Promise<void> =>
+    new Promise((resolve) => setTimeout(resolve, ms));
+
+  it('returns full prompts on the first sync and only changed prompts afterwards', async () => {
+    const service = memoryService();
+    const { session, prompt } = seed(service);
+    for (const sequenceNumber of [2, 3, 4]) {
+      service.prompts.create({
+        sessionId: session.id,
+        sequenceNumber,
+        promptText: `Prompt ${sequenceNumber}`,
+        sentAt: nowIso(),
+      });
+    }
+
+    // Let the clock advance past the prompt timestamps: the cursor is
+    // inclusive (same-millisecond rewrites are re-sent), so a cursor taken
+    // inside the seed millisecond would legitimately resend prompts.
+    await tick();
+    const first = service.sessions.getDelta(session.id, null);
+    assert.ok(first);
+    assert.equal(first.reset, true);
+    assert.equal(first.prompts.length, 4);
+    assert.ok(first.prompts.some((entry) => entry.id === prompt.id));
+
+    const unchanged = service.sessions.getDelta(session.id, first.syncedAt);
+    assert.ok(unchanged);
+    assert.equal(unchanged.reset, false);
+    assert.deepEqual(unchanged.prompts, []);
+
+    service.prompts.updateRef(prompt.id, { responseText: 'Done and dusted' });
+    await tick();
+    const changed = service.sessions.getDelta(session.id, first.syncedAt);
+    assert.ok(changed);
+    assert.equal(changed.reset, false);
+    assert.deepEqual(changed.prompts.map((entry) => entry.id), [prompt.id]);
+    assert.equal(changed.prompts[0].responseText, 'Done and dusted');
+
+    const settled = service.sessions.getDelta(session.id, changed.syncedAt);
+    assert.ok(settled);
+    assert.deepEqual(settled.prompts, []);
+  });
+
+  it('includes newly captured prompts and directly linked file changes', async () => {
+    const service = memoryService();
+    const { session, prompt } = seed(service);
+    for (const sequenceNumber of [2, 3, 4, 5]) {
+      service.prompts.create({
+        sessionId: session.id,
+        sequenceNumber,
+        promptText: `Prompt ${sequenceNumber}`,
+        sentAt: nowIso(),
+      });
+    }
+    const first = service.sessions.getDelta(session.id, null);
+    assert.ok(first);
+    assert.equal(first.prompts.length, 5);
+
+    const added = service.prompts.create({
+      sessionId: session.id,
+      sequenceNumber: 6,
+      promptText: 'Prompt 6',
+      sentAt: nowIso(),
+    });
+    const file = service.fileChanges.create({
+      sessionId: session.id,
+      promptId: prompt.id,
+      filePath: 'C:\\repos\\agentvault-daemon\\src\\delta.rs',
+      operation: 'created',
+      changeSource: 'agent',
+    });
+
+    const delta = service.sessions.getDelta(session.id, first.syncedAt);
+    assert.ok(delta);
+    assert.equal(delta.reset, false);
+    assert.deepEqual(
+      delta.prompts.map((entry) => entry.id).sort(),
+      [prompt.id, added.id].sort(),
+    );
+    const updated = delta.prompts.find((entry) => entry.id === prompt.id);
+    assert.ok(updated);
+    assert.ok(updated.files.some((entry) => entry.fileChangeId === file.id));
+  });
+
+  it('falls back to a full reset when most of the session changed', () => {
+    const service = memoryService();
+    const { session } = seed(service);
+    const first = service.sessions.getDelta(session.id, null);
+    assert.ok(first);
+
+    for (const sequenceNumber of [2, 3] as const) {
+      service.prompts.create({
+        sessionId: session.id,
+        sequenceNumber,
+        promptText: `Prompt ${sequenceNumber}`,
+        sentAt: nowIso(),
+        status: 'in_progress',
+      });
+    }
+
+    const delta = service.sessions.getDelta(session.id, first.syncedAt);
+    assert.ok(delta);
+    assert.equal(delta.reset, true);
+    assert.equal(delta.prompts.length, 3);
+  });
+
+  it('returns null for unknown sessions', () => {
+    const service = memoryService();
+    assert.equal(service.sessions.getDelta('missing-session', null), null);
   });
 });
 
@@ -849,6 +963,22 @@ describe('IPC input validation', () => {
     assert.throws(() => parseGetSessionDetailsRequest({}), /sessionId/);
     assert.throws(() => parseListPromptsRequest({ sessionId: '' }), /sessionId/);
     assert.throws(() => parseGetCodeChangesRequest({ fileChangeId: 42 }), /fileChangeId/);
+  });
+
+  it('validates session delta payloads', () => {
+    assert.deepEqual(parseGetSessionDeltaRequest({ sessionId: 's1' }), {
+      sessionId: 's1',
+      cursor: null,
+    });
+    assert.deepEqual(
+      parseGetSessionDeltaRequest({ sessionId: 's1', cursor: '2026-01-01T00:00:00.000Z' }),
+      { sessionId: 's1', cursor: '2026-01-01T00:00:00.000Z' },
+    );
+    assert.throws(
+      () => parseGetSessionDeltaRequest({ sessionId: 's1', cursor: 5 }),
+      /cursor/,
+    );
+    assert.throws(() => parseGetSessionDeltaRequest({ cursor: null }), /sessionId/);
   });
 
   it('validates search payloads', () => {
