@@ -130,7 +130,7 @@ AgentVault does not upload prompts, responses, file contents, or usage data. Man
 
 ### Automatic updates
 
-Installed builds check the public GitHub Releases feed in the background (shortly after launch, then every few hours) and download new versions automatically — the only network requests the app makes. Update checks send no prompts, file contents, usage data, or identifiers; they only request the release metadata file. Automatic checks can be turned off in **Settings → Application Updates**, and the portable build never self-updates — download the new portable from the releases page instead.
+Installed builds check the public GitHub Releases feed in the background (shortly after launch, then every few hours) and download new versions automatically — the only network requests the app makes. Update checks send no prompts, file contents, usage data, or account information; they only request the release metadata file. Automatic checks can be turned off in **Settings → Application Updates**, and the portable build never self-updates — download the new portable from the releases page instead.
 
 ## Build from source
 
