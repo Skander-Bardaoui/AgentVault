@@ -3,7 +3,7 @@
 </div>
 
 <p align="center">
-  <a href="https://github.com/Skander-Bardaoui/AgentVault/releases/latest"><img src="https://img.shields.io/github/v/release/Skander-Bardaoui/AgentVault?color=5E6AD2&label=release" alt="Latest release" /></a>
+  <a href="https://github.com/Skander-Bardaoui/AgentVault-Releases/releases/latest"><img src="https://img.shields.io/github/v/release/Skander-Bardaoui/AgentVault-Releases?color=5E6AD2&label=release" alt="Latest release" /></a>
   <img src="https://img.shields.io/badge/platform-Windows%2010%20%2F%2011%20x64-5E6AD2" alt="Windows 10/11 x64" />
   <img src="https://img.shields.io/badge/storage-SQLite-22D3EE" alt="SQLite storage" />
   <img src="https://img.shields.io/badge/telemetry-none-34D399" alt="No telemetry" />
@@ -18,11 +18,11 @@
 </p>
 
 <p align="center">
-  <a href="https://github.com/Skander-Bardaoui/AgentVault/releases/download/v1.6.13/AgentVault-Setup-1.6.13-x64.exe"><b>Download for Windows</b></a>
+  <a href="https://github.com/Skander-Bardaoui/AgentVault-Releases/releases/download/v1.6.13/AgentVault-Setup-1.6.13-x64.exe"><b>Download for Windows</b></a>
   &nbsp;·&nbsp;
   <a href="#build-from-source">Build from source</a>
   &nbsp;·&nbsp;
-  <a href="https://github.com/Skander-Bardaoui/AgentVault/releases">All releases</a>
+  <a href="https://github.com/Skander-Bardaoui/AgentVault-Releases/releases">All releases</a>
 </p>
 
 ---
@@ -83,8 +83,8 @@ Open any session to replay its prompt timeline, see the files each prompt change
 
 ## Download & install
 
-1. Open the [latest release](https://github.com/Skander-Bardaoui/AgentVault/releases/latest).
-2. Download [**AgentVault-Setup-1.6.13-x64.exe**](https://github.com/Skander-Bardaoui/AgentVault/releases/download/v1.6.13/AgentVault-Setup-1.6.13-x64.exe).
+1. Open the [latest release](https://github.com/Skander-Bardaoui/AgentVault-Releases/releases/latest).
+2. Download [**AgentVault-Setup-1.6.13-x64.exe**](https://github.com/Skander-Bardaoui/AgentVault-Releases/releases/download/v1.6.13/AgentVault-Setup-1.6.13-x64.exe).
 3. Run the installer and choose:
    - **Just for me** (per-user install, no administrator rights needed)
    - an installation folder (default is under your local AppData)
@@ -93,13 +93,15 @@ Open any session to replay its prompt timeline, see the files each prompt change
 
 **Requirements:** Windows 10 or 11, 64-bit.
 
-Already have the source? Clone it and run `npm run install:app` — see [One-command install from a clone](#one-command-install-from-a-clone).
+Downloads are published in the public [AgentVault-Releases](https://github.com/Skander-Bardaoui/AgentVault-Releases) repository. This source repository is access-controlled: cloning it requires GitHub credentials and collaborator access, while installing the app does not.
+
+Already have access to the source? Clone it and run `npm run install:app` — see [One-command install from a clone](#one-command-install-from-a-clone).
 
 The installer is currently unsigned, so Windows SmartScreen may show a warning. Choose **More info → Run anyway** to continue.
 
 ### Portable version
 
-Prefer no installation? Download [**AgentVault-Portable-1.6.13-x64.exe**](https://github.com/Skander-Bardaoui/AgentVault/releases/download/v1.6.13/AgentVault-Portable-1.6.13-x64.exe) from the same release and run it directly. It extracts to a temporary folder at startup. Your database and settings still live in `%APPDATA%\agentvault`, so data is shared with the installed version.
+Prefer no installation? Download [**AgentVault-Portable-1.6.13-x64.exe**](https://github.com/Skander-Bardaoui/AgentVault-Releases/releases/download/v1.6.13/AgentVault-Portable-1.6.13-x64.exe) from the same release and run it directly. It extracts to a temporary folder at startup. Your database and settings still live in `%APPDATA%\agentvault`, so data is shared with the installed version.
 
 ### Uninstalling
 
@@ -167,4 +169,4 @@ Output artifacts:
 
 ## License
 
-No license is granted. This source is published for review and installation; all rights are reserved.
+No license is granted. All rights are reserved. Official installers are distributed through the public [AgentVault-Releases](https://github.com/Skander-Bardaoui/AgentVault-Releases) repository.
